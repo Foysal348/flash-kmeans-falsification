@@ -1,6 +1,6 @@
 Run 4 for the Flash-KMeans job (arXiv 2603.09229): memory, full exactness, 5 seeds at all shapes, FAISS, CUDA 13. Please do exactly this:
 
-1. Start ONE 1x H200 VM (nonpreemptible), internet on, expiry 4 hours (safety net only, no cost cap). Put steps 2-6 in ONE run so it can finish and delete the VM without me.
+1. Start ONE 1x H200 VM (nonpreemptible), internet on, expiry 4 hours (safety net only, no cost cap). Put steps 2-6 in ONE run so it can finish and delete the VM without me. Do not lock or change GPU clocks; only record them.
 
 2. Setup, stack A (the paper stack), in a venv:
    ```
@@ -9,23 +9,36 @@ Run 4 for the Flash-KMeans job (arXiv 2603.09229): memory, full exactness, 5 see
    pip install -q torch==2.7.1 --index-url https://download.pytorch.org/whl/cu128
    git clone https://github.com/svg-project/flash-kmeans.git ~/flash-kmeans
    cd ~/flash-kmeans && git checkout b2c1c83b49301dda4807990d0a90ae4bf9cdd3b0 && pip install -q -e .
-   pip install -q faiss-gpu-cu12 || echo "FAISS INSTALL FAILED"
    mkdir -p falsify results logs
-   nvidia-smi | tee results/nvidia_smi.txt
+   git rev-parse HEAD | tee results/flash_kmeans_commit.txt
+   python -c "import torch,triton;print(torch.__version__,torch.version.cuda,triton.__version__,torch.cuda.is_available()); assert torch.__version__.startswith('2.7.1') and triton.__version__=='3.3.1' and torch.cuda.is_available()" | tee results/stackA_versions.txt
+   pip freeze | tee results/pip_freeze_stackA_before_faiss.txt
+   pip freeze | grep -iE '^(nvidia-|torch|triton|numpy)' > /tmp/pin.txt
+   pip install -q faiss-gpu-cu12 -c /tmp/pin.txt || echo "FAISS INSTALL FAILED (constrained to the torch stack; not retried unconstrained)"
    pip freeze | tee results/pip_freeze_stackA.txt
+   diff results/pip_freeze_stackA_before_faiss.txt results/pip_freeze_stackA.txt | tee results/faiss_install_diff.txt
    python -c "import faiss; print('faiss', faiss.__version__, 'gpus', faiss.get_num_gpus())" 2>&1 | tee results/faiss_check.txt
+   nvidia-smi | tee results/nvidia_smi.txt
+   nvidia-smi -q -d CLOCK,PERFORMANCE,POWER,TEMPERATURE,ECC > results/nvsmi_q_before.txt
+   nvidia-smi --query-gpu=name,driver_version,vbios_version,persistence_mode,clocks.max.sm,clocks.applications.graphics --format=csv | tee results/gpu_state.csv
+   lscpu | head -20 > results/lscpu.txt; uname -a > results/uname.txt
    ```
-   Save the script below as `falsify/bench_full.py` EXACTLY as given and print `sha256sum falsify/bench_full.py`. Expected: d0781071f567a570e710b7e320a3a214466c0f240e8372b96a1ce2d1859adfd1. If it differs, stop and tell me.
+   The torch/triton assertion must pass; if it fails, show me the output, delete the VM and stop.
+   Save the script below as `falsify/bench_full.py` EXACTLY as given and print `sha256sum falsify/bench_full.py`. Expected: bfc32c8782203e0e5970fd03e465153e47ea5f976984f5a39b14c732c1609f67. If it differs, stop and tell me.
 
-3. Smoke test (fail fast, stack A):
+3. Smoke test (fail fast, stack A; covers a B=1 and a B=32 shape and FAISS):
    ```
-   python falsify/bench_full.py --shapes "1,65536,1024" --seeds 0 --reps 3 --warmup 2 --faiss --out results/smoke > logs/smoke.log 2>&1; tail -20 logs/smoke.log
+   python falsify/bench_full.py --shapes "1,65536,1024;32,8192,1024" --seeds 0,1 --reps 3 --warmup 2 --faiss --out results/smoke > logs/smoke.log 2>&1; echo "EXIT $?" | tee -a logs/smoke.log; tail -30 logs/smoke.log
    ```
-   If it errors before printing the SUMMARY, show me the full log, delete the VM and stop.
+   If the EXIT code is not 0 or there is no SUMMARY, show me the full log, delete the VM and stop. Lines starting "ERROR_ROW" in the smoke are allowed only for faiss_flat_l2; any other ERROR_ROW: show me the log, delete the VM and stop.
 
-4. Main run, stack A (all six paper shapes, seeds 0-4, all methods, FAISS):
+4. Main run, stack A (all six paper shapes, seeds 0-4, all methods, FAISS), with GPU monitoring:
    ```
-   python falsify/bench_full.py --seeds 0,1,2,3,4 --faiss --out results/full_stackA > logs/full_stackA.log 2>&1
+   nvidia-smi dmon -s pucv -d 5 > logs/dmon_stackA.log 2>&1 &
+   DMON=$!
+   python falsify/bench_full.py --seeds 0,1,2,3,4 --faiss --out results/full_stackA > logs/full_stackA.log 2>&1; echo "EXIT $?" | tee -a logs/full_stackA.log
+   kill $DMON
+   nvidia-smi -q -d CLOCK,PERFORMANCE,POWER,TEMPERATURE,ECC > results/nvsmi_q_after.txt
    ```
    If a single method errors, the script records it and continues; that is fine.
 
@@ -33,16 +46,19 @@ Run 4 for the Flash-KMeans job (arXiv 2603.09229): memory, full exactness, 5 see
    ```
    deactivate; python3 -m venv /opt/stackB && source /opt/stackB/bin/activate
    pip install -q --upgrade pip
-   pip install -q torch --index-url https://download.pytorch.org/whl/cu130 || pip install -q torch --index-url https://download.pytorch.org/whl/cu129
+   { (pip install -q torch --index-url https://download.pytorch.org/whl/cu130 && echo "INDEX cu130") || (pip install -q torch --index-url https://download.pytorch.org/whl/cu129 && echo "INDEX cu129"); } 2>&1 | tee results/stackB_index.txt
    cd ~/flash-kmeans && pip install -q --no-deps -e . && pip freeze | tee results/pip_freeze_stackB.txt
-   python falsify/bench_full.py --shapes "1,1048576,8192" --seeds 0,1,2 --out results/full_stackB > logs/full_stackB.log 2>&1
+   python -c "import torch,triton;print(torch.__version__,torch.version.cuda,triton.__version__,torch.cuda.is_available())" | tee results/stackB_versions.txt
+   sha256sum falsify/bench_full.py | tee -a results/stackB_versions.txt
+   python falsify/bench_full.py --shapes "1,1048576,8192" --seeds 0,1,2 --out results/full_stackB > logs/full_stackB.log 2>&1; echo "EXIT $?" | tee -a logs/full_stackB.log
    ```
-   If stack B cannot be installed or the run fails, keep the log and go on.
+   If torch.version.cuda does not start with 13, call stack B "CUDA <its version>", not CUDA 13. If stack B cannot be installed, the GPU is not visible, or the run fails, keep the log and go on.
 
 6. Deliver:
-   - `tar czf run4_results.tgz results logs falsify` in ~/flash-kmeans, save it as a Lor artifact and give me the link;
-   - paste in full: the "ENV" line and the whole SUMMARY block (from the line starting "SUMMARY" to the end) of logs/full_stackA.log and of logs/full_stackB.log; results/faiss_check.txt; and every line containing "ERROR" in both logs;
-   - the sha256 you printed, the torch/CUDA/triton versions of both stacks;
+   - `tar czf run4_results.tgz results logs falsify` in ~/flash-kmeans, print `sha256sum run4_results.tgz`, save it as a Lor artifact and give me the link and the sha256;
+   - paste in full, for logs/full_stackA.log and logs/full_stackB.log: the "ENV" line, the whole block from the line starting "SUMMARY" to the end (including "ERRORS:" and every "ERROR_ROW" line), and the EXIT line. If a log has no SUMMARY, paste its last 80 lines instead;
+   - paste in full: results/full_stackA/full.csv rows whose method is flash, flash_autotune or std_fp16 (with the header line); results/faiss_check.txt; results/faiss_install_diff.txt; results/stackA_versions.txt; results/stackB_versions.txt; results/stackB_index.txt; results/gpu_state.csv;
+   - the sha256 of bench_full.py you printed;
    - then delete the VM, show `lor vm get` proving it is gone, and the estimated credit used.
 
 Do not interpret the numbers; report verbatim and flag anything unusual. Do not edit the script.
@@ -78,6 +94,7 @@ import json
 import os
 import platform
 import statistics
+import subprocess
 import time
 
 import torch
@@ -102,7 +119,9 @@ from flash_kmeans.torch_fallback import euclid_assign_torch_native_chunked  # no
 dev = torch.device("cuda")
 torch.backends.cuda.matmul.allow_tf32 = False
 env = dict(gpu=torch.cuda.get_device_name(0), torch=torch.__version__, cuda=torch.version.cuda,
-           python=platform.python_version())
+           python=platform.python_version(),
+           allow_fp16_reduced_precision_reduction=torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction,
+           allow_tf32=False)
 try:
     import triton
     env["triton"] = triton.__version__
@@ -170,6 +189,20 @@ def time_all(fn, reps, warmup):
     return first, ts
 
 
+def gpu_state():
+    """SM/memory clocks, temperature and power, logged around every method so throttling can be ruled out."""
+    try:
+        return subprocess.run(["nvidia-smi", "--query-gpu=clocks.sm,clocks.mem,temperature.gpu,power.draw",
+                               "--format=csv,noheader"], capture_output=True, text=True, timeout=20).stdout.strip()
+    except Exception as e:  # noqa: BLE001
+        return f"unavailable {e!r}"
+
+
+def finite_median(v):
+    v = [x for x in v if x == x]
+    return (statistics.median(v) if v else float("nan")), len(v)
+
+
 def peak_extra_gb(fn):
     torch.cuda.synchronize()
     torch.cuda.empty_cache()
@@ -203,7 +236,10 @@ def reference(x, c, chunk=32768):
 def check(pick, x, c, ref_ids, best, chunk=262144):
     pick = pick.long().reshape(ref_ids.shape)
     B, N = ref_ids.shape
-    same = strict = loose = 0
+    K = c.shape[1]
+    # a kernel that wrote nothing leaves -1 (buffer is filled with -1 before the call); never index with it
+    assert int(pick.min()) >= 0 and int(pick.max()) < K, f"invalid centroid ids: min {int(pick.min())} max {int(pick.max())}"
+    same = strict = loose = ties = 0
     for b in range(B):
         for s in range(0, N, chunk):
             xb = x[b, s:s + chunk].double()
@@ -213,8 +249,11 @@ def check(pick, x, c, ref_ids, best, chunk=262144):
             same += int((pick[b, s:s + chunk] == ref_ids[b, s:s + chunk]).sum())
             strict += int((gap > 1e-6).sum())
             loose += int((gap > 2e-2).sum())
+            # different id but the same fp64 distance: an exact tie, not an error
+            ties += int(((gap.abs() <= 1e-12) & (pick[b, s:s + chunk] != ref_ids[b, s:s + chunk])).sum())
     n = B * N
-    return dict(exact_match_pct=100.0 * same / n, strict_violations=strict, violations_tol2e2=loose, checked_rows=n)
+    return dict(exact_match_pct=100.0 * same / n, strict_violations=strict, violations_tol2e2=loose,
+                exact_ties=ties, checked_rows=n)
 
 
 rows, raw = [], []
@@ -222,8 +261,9 @@ csv_path = os.path.join(args.out, "full.csv")
 for shape in args.shapes.split(";"):
     B, N, K = (int(v) for v in shape.split(","))
     D = args.d
+    compiled = {}  # drop the previous shape's compiled graphs (and CUDA-graph pools) before resetting dynamo
     torch._dynamo.reset()
-    compiled = {}
+    torch.cuda.empty_cache()
     if not args.no_compile:
         compiled = dict(
             compile_default=torch.compile(std_fp16, mode="default", dynamic=False),
@@ -259,6 +299,8 @@ for shape in args.shapes.split(";"):
                 methods[name] = (lambda f=f: f(x, c, c_sq))
         if faiss is not None and B == 1:
             res_f = faiss.StandardGpuResources()
+            # run FAISS on torch's current stream so the CUDA-event timing covers its kernels
+            res_f.setDefaultStream(torch.cuda.current_device(), torch.cuda.current_stream().cuda_stream)
             index = faiss.GpuIndexFlatL2(res_f, D)
             index.add(c[0].float().cpu().numpy())
             xf = x[0].float().contiguous()
@@ -278,26 +320,40 @@ for shape in args.shapes.split(";"):
             keep = set(args.methods.split(","))
             methods = {k: v for k, v in methods.items() if k in keep}
         res = {}
-        for name, fn in methods.items():
+        # rotate the method order per seed so no method always runs first (cool GPU) or last
+        items = list(methods.items())
+        k0 = seed % len(items)
+        items = items[k0:] + items[:k0]
+        for name, fn in items:
             try:
+                g_before = gpu_state()
+                if name.startswith("flash"):
+                    out.fill_(-1)
                 first, ts = time_all(fn, args.reps, args.warmup)
+                if name.startswith("flash"):
+                    out.fill_(-1)  # the checked output must come from the measured call itself
                 mem, ids = peak_extra_gb(fn)
+                if name == "compile_max" or name == "faiss_flat_l2":
+                    # CUDA-graph private pools / FAISS's own allocator are invisible to max_memory_allocated
+                    mem = float("nan")
                 ids = ids.clone() if ids is not None else out.clone()
                 if name.startswith("flash"):
                     ids = out.clone()
+                g_after = gpu_state()
                 cor = check(ids, x, c, ref_ids, best)
                 med = statistics.median(ts)
                 res[name] = med
                 r = dict(gpu=env["gpu"], cuda=env["cuda"], torch=env["torch"], B=B, N=N, K=K, d=D, seed=seed,
                          method=name, median_ms=med, mean_ms=statistics.mean(ts), std_ms=statistics.pstdev(ts),
                          min_ms=min(ts), max_ms=max(ts), first_call_ms=first, reps=len(ts),
-                         peak_extra_GiB=mem, **cor)
+                         peak_extra_GiB=mem, gpu_state_before=g_before, gpu_state_after=g_after, order=k0, **cor)
                 rows.append(r)
                 raw.append(dict(B=B, N=N, K=K, seed=seed, method=name, times_ms=ts, first_call_ms=first))
                 print(f"{name:22s} median {med:9.3f} ms (mean {r['mean_ms']:.3f}, std {r['std_ms']:.3f}, "
                       f"min {r['min_ms']:.3f}, max {r['max_ms']:.3f}; first call {first:.0f} ms) | peak extra "
                       f"{mem:6.2f} GiB | exact {cor['exact_match_pct']:.4f}% strict {cor['strict_violations']}"
-                      f"/{cor['checked_rows']} tol2e-2 {cor['violations_tol2e2']}", flush=True)
+                      f"/{cor['checked_rows']} tol2e-2 {cor['violations_tol2e2']} ties {cor['exact_ties']}"
+                      f" | gpu {g_before} -> {g_after}", flush=True)
             except Exception as e:  # noqa: BLE001  (record and continue; do not hide)
                 torch.cuda.empty_cache()
                 print(f"{name:22s} ERROR {e!r}", flush=True)
@@ -308,7 +364,9 @@ for shape in args.shapes.split(";"):
                 r["speedup_flash_vs_this"] = r["median_ms"] / res["flash"] if "flash" in res else float("nan")
                 r["speedup_flash_autotune_vs_this"] = (r["median_ms"] / res["flash_autotune"]
                                                        if "flash_autotune" in res else float("nan"))
-        del methods, ref_ids, best, x, c, x_sq, c_sq, x_sq16, out
+        del methods, items, ref_ids, best, x, c, x_sq, c_sq, x_sq16, out
+        for v in ("res_f", "index", "xf", "Dbuf", "Ibuf", "faiss_call", "fn"):
+            globals().pop(v, None)
         torch.cuda.empty_cache()
         keys = []
         for r in rows:
@@ -320,19 +378,31 @@ for shape in args.shapes.split(";"):
         json.dump(raw, open(os.path.join(args.out, "raw_times.json"), "w"))
         print("wrote", csv_path, f"({len(rows)} rows so far)", flush=True)
 
-# summary: per shape and method, median over seeds of the per-seed medians, and the seed range
-print("\nSUMMARY (median over seeds of per-seed median ms; [min-max over seeds]; FlashAssign speed-up heuristic / autotune;"
-      " peak extra GiB; min exact %, max strict violations)")
+# summary: per shape and method, median over seeds of the per-seed medians, and the seed range.
+# DECISION statistic (README run-4 rule 1): ratio of medians = median_seeds(std_fp16) / median_seeds(flash_autotune).
+print("\nSUMMARY (median over seeds of per-seed median ms; [min-max over seeds]; n; median of per-seed FlashAssign"
+      " speed-up heuristic / autotune; RATIO OF MEDIANS heuristic / autotune; max peak extra GiB; min exact %;"
+      " max strict violations; max tol2e-2 violations; max exact ties)")
 groups = {}
 for r in rows:
     if "median_ms" in r:
         groups.setdefault((r["B"], r["N"], r["K"], r["method"]), []).append(r)
 for (B, N, K, m), rs in groups.items():
     med = statistics.median(r["median_ms"] for r in rs)
-    s1 = statistics.median(r["speedup_flash_vs_this"] for r in rs)
-    s2 = statistics.median(r["speedup_flash_autotune_vs_this"] for r in rs)
+    s1, n1 = finite_median([r["speedup_flash_vs_this"] for r in rs])
+    s2, n2 = finite_median([r["speedup_flash_autotune_vs_this"] for r in rs])
+    fl = groups.get((B, N, K, "flash"), [])
+    fa = groups.get((B, N, K, "flash_autotune"), [])
+    q1 = med / statistics.median(r["median_ms"] for r in fl) if fl else float("nan")
+    q2 = med / statistics.median(r["median_ms"] for r in fa) if fa else float("nan")
+    mems = [r["peak_extra_GiB"] for r in rs if r["peak_extra_GiB"] == r["peak_extra_GiB"]]
     print(f"B={B} N={N} K={K} {m:22s} {med:9.3f} ms [{min(r['median_ms'] for r in rs):.3f}-"
-          f"{max(r['median_ms'] for r in rs):.3f}] n={len(rs)} | {s1:6.2f}x / {s2:6.2f}x | "
-          f"{max(r['peak_extra_GiB'] for r in rs):6.2f} GiB | {min(r['exact_match_pct'] for r in rs):.4f}% "
-          f"{max(r['strict_violations'] for r in rs)}", flush=True)
+          f"{max(r['median_ms'] for r in rs):.3f}] n={len(rs)} | {s1:6.2f}x / {s2:6.2f}x (n={n1}/{n2}) | "
+          f"ratio {q1:6.2f}x / {q2:6.2f}x | {(max(mems) if mems else float('nan')):6.2f} GiB | "
+          f"{min(r['exact_match_pct'] for r in rs):.4f}% strict {max(r['strict_violations'] for r in rs)} "
+          f"tol2e-2 {max(r['violations_tol2e2'] for r in rs)} ties {max(r['exact_ties'] for r in rs)}", flush=True)
+errs = [r for r in rows if "error" in r]
+print(f"ERRORS: {len(errs)}", flush=True)
+for r in errs:
+    print("ERROR_ROW", r["B"], r["N"], r["K"], r["seed"], r["method"], r["error"], flush=True)
 ```

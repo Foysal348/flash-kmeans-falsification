@@ -27,6 +27,7 @@ import json
 import os
 import platform
 import statistics
+import subprocess
 import time
 
 import torch
@@ -51,7 +52,9 @@ from flash_kmeans.torch_fallback import euclid_assign_torch_native_chunked  # no
 dev = torch.device("cuda")
 torch.backends.cuda.matmul.allow_tf32 = False
 env = dict(gpu=torch.cuda.get_device_name(0), torch=torch.__version__, cuda=torch.version.cuda,
-           python=platform.python_version())
+           python=platform.python_version(),
+           allow_fp16_reduced_precision_reduction=torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction,
+           allow_tf32=False)
 try:
     import triton
     env["triton"] = triton.__version__
@@ -119,6 +122,20 @@ def time_all(fn, reps, warmup):
     return first, ts
 
 
+def gpu_state():
+    """SM/memory clocks, temperature and power, logged around every method so throttling can be ruled out."""
+    try:
+        return subprocess.run(["nvidia-smi", "--query-gpu=clocks.sm,clocks.mem,temperature.gpu,power.draw",
+                               "--format=csv,noheader"], capture_output=True, text=True, timeout=20).stdout.strip()
+    except Exception as e:  # noqa: BLE001
+        return f"unavailable {e!r}"
+
+
+def finite_median(v):
+    v = [x for x in v if x == x]
+    return (statistics.median(v) if v else float("nan")), len(v)
+
+
 def peak_extra_gb(fn):
     torch.cuda.synchronize()
     torch.cuda.empty_cache()
@@ -152,7 +169,10 @@ def reference(x, c, chunk=32768):
 def check(pick, x, c, ref_ids, best, chunk=262144):
     pick = pick.long().reshape(ref_ids.shape)
     B, N = ref_ids.shape
-    same = strict = loose = 0
+    K = c.shape[1]
+    # a kernel that wrote nothing leaves -1 (buffer is filled with -1 before the call); never index with it
+    assert int(pick.min()) >= 0 and int(pick.max()) < K, f"invalid centroid ids: min {int(pick.min())} max {int(pick.max())}"
+    same = strict = loose = ties = 0
     for b in range(B):
         for s in range(0, N, chunk):
             xb = x[b, s:s + chunk].double()
@@ -162,8 +182,11 @@ def check(pick, x, c, ref_ids, best, chunk=262144):
             same += int((pick[b, s:s + chunk] == ref_ids[b, s:s + chunk]).sum())
             strict += int((gap > 1e-6).sum())
             loose += int((gap > 2e-2).sum())
+            # different id but the same fp64 distance: an exact tie, not an error
+            ties += int(((gap.abs() <= 1e-12) & (pick[b, s:s + chunk] != ref_ids[b, s:s + chunk])).sum())
     n = B * N
-    return dict(exact_match_pct=100.0 * same / n, strict_violations=strict, violations_tol2e2=loose, checked_rows=n)
+    return dict(exact_match_pct=100.0 * same / n, strict_violations=strict, violations_tol2e2=loose,
+                exact_ties=ties, checked_rows=n)
 
 
 rows, raw = [], []
@@ -171,8 +194,9 @@ csv_path = os.path.join(args.out, "full.csv")
 for shape in args.shapes.split(";"):
     B, N, K = (int(v) for v in shape.split(","))
     D = args.d
+    compiled = {}  # drop the previous shape's compiled graphs (and CUDA-graph pools) before resetting dynamo
     torch._dynamo.reset()
-    compiled = {}
+    torch.cuda.empty_cache()
     if not args.no_compile:
         compiled = dict(
             compile_default=torch.compile(std_fp16, mode="default", dynamic=False),
@@ -208,6 +232,8 @@ for shape in args.shapes.split(";"):
                 methods[name] = (lambda f=f: f(x, c, c_sq))
         if faiss is not None and B == 1:
             res_f = faiss.StandardGpuResources()
+            # run FAISS on torch's current stream so the CUDA-event timing covers its kernels
+            res_f.setDefaultStream(torch.cuda.current_device(), torch.cuda.current_stream().cuda_stream)
             index = faiss.GpuIndexFlatL2(res_f, D)
             index.add(c[0].float().cpu().numpy())
             xf = x[0].float().contiguous()
@@ -227,26 +253,40 @@ for shape in args.shapes.split(";"):
             keep = set(args.methods.split(","))
             methods = {k: v for k, v in methods.items() if k in keep}
         res = {}
-        for name, fn in methods.items():
+        # rotate the method order per seed so no method always runs first (cool GPU) or last
+        items = list(methods.items())
+        k0 = seed % len(items)
+        items = items[k0:] + items[:k0]
+        for name, fn in items:
             try:
+                g_before = gpu_state()
+                if name.startswith("flash"):
+                    out.fill_(-1)
                 first, ts = time_all(fn, args.reps, args.warmup)
+                if name.startswith("flash"):
+                    out.fill_(-1)  # the checked output must come from the measured call itself
                 mem, ids = peak_extra_gb(fn)
+                if name == "compile_max" or name == "faiss_flat_l2":
+                    # CUDA-graph private pools / FAISS's own allocator are invisible to max_memory_allocated
+                    mem = float("nan")
                 ids = ids.clone() if ids is not None else out.clone()
                 if name.startswith("flash"):
                     ids = out.clone()
+                g_after = gpu_state()
                 cor = check(ids, x, c, ref_ids, best)
                 med = statistics.median(ts)
                 res[name] = med
                 r = dict(gpu=env["gpu"], cuda=env["cuda"], torch=env["torch"], B=B, N=N, K=K, d=D, seed=seed,
                          method=name, median_ms=med, mean_ms=statistics.mean(ts), std_ms=statistics.pstdev(ts),
                          min_ms=min(ts), max_ms=max(ts), first_call_ms=first, reps=len(ts),
-                         peak_extra_GiB=mem, **cor)
+                         peak_extra_GiB=mem, gpu_state_before=g_before, gpu_state_after=g_after, order=k0, **cor)
                 rows.append(r)
                 raw.append(dict(B=B, N=N, K=K, seed=seed, method=name, times_ms=ts, first_call_ms=first))
                 print(f"{name:22s} median {med:9.3f} ms (mean {r['mean_ms']:.3f}, std {r['std_ms']:.3f}, "
                       f"min {r['min_ms']:.3f}, max {r['max_ms']:.3f}; first call {first:.0f} ms) | peak extra "
                       f"{mem:6.2f} GiB | exact {cor['exact_match_pct']:.4f}% strict {cor['strict_violations']}"
-                      f"/{cor['checked_rows']} tol2e-2 {cor['violations_tol2e2']}", flush=True)
+                      f"/{cor['checked_rows']} tol2e-2 {cor['violations_tol2e2']} ties {cor['exact_ties']}"
+                      f" | gpu {g_before} -> {g_after}", flush=True)
             except Exception as e:  # noqa: BLE001  (record and continue; do not hide)
                 torch.cuda.empty_cache()
                 print(f"{name:22s} ERROR {e!r}", flush=True)
@@ -257,7 +297,9 @@ for shape in args.shapes.split(";"):
                 r["speedup_flash_vs_this"] = r["median_ms"] / res["flash"] if "flash" in res else float("nan")
                 r["speedup_flash_autotune_vs_this"] = (r["median_ms"] / res["flash_autotune"]
                                                        if "flash_autotune" in res else float("nan"))
-        del methods, ref_ids, best, x, c, x_sq, c_sq, x_sq16, out
+        del methods, items, ref_ids, best, x, c, x_sq, c_sq, x_sq16, out
+        for v in ("res_f", "index", "xf", "Dbuf", "Ibuf", "faiss_call", "fn"):
+            globals().pop(v, None)
         torch.cuda.empty_cache()
         keys = []
         for r in rows:
@@ -269,18 +311,30 @@ for shape in args.shapes.split(";"):
         json.dump(raw, open(os.path.join(args.out, "raw_times.json"), "w"))
         print("wrote", csv_path, f"({len(rows)} rows so far)", flush=True)
 
-# summary: per shape and method, median over seeds of the per-seed medians, and the seed range
-print("\nSUMMARY (median over seeds of per-seed median ms; [min-max over seeds]; FlashAssign speed-up heuristic / autotune;"
-      " peak extra GiB; min exact %, max strict violations)")
+# summary: per shape and method, median over seeds of the per-seed medians, and the seed range.
+# DECISION statistic (README run-4 rule 1): ratio of medians = median_seeds(std_fp16) / median_seeds(flash_autotune).
+print("\nSUMMARY (median over seeds of per-seed median ms; [min-max over seeds]; n; median of per-seed FlashAssign"
+      " speed-up heuristic / autotune; RATIO OF MEDIANS heuristic / autotune; max peak extra GiB; min exact %;"
+      " max strict violations; max tol2e-2 violations; max exact ties)")
 groups = {}
 for r in rows:
     if "median_ms" in r:
         groups.setdefault((r["B"], r["N"], r["K"], r["method"]), []).append(r)
 for (B, N, K, m), rs in groups.items():
     med = statistics.median(r["median_ms"] for r in rs)
-    s1 = statistics.median(r["speedup_flash_vs_this"] for r in rs)
-    s2 = statistics.median(r["speedup_flash_autotune_vs_this"] for r in rs)
+    s1, n1 = finite_median([r["speedup_flash_vs_this"] for r in rs])
+    s2, n2 = finite_median([r["speedup_flash_autotune_vs_this"] for r in rs])
+    fl = groups.get((B, N, K, "flash"), [])
+    fa = groups.get((B, N, K, "flash_autotune"), [])
+    q1 = med / statistics.median(r["median_ms"] for r in fl) if fl else float("nan")
+    q2 = med / statistics.median(r["median_ms"] for r in fa) if fa else float("nan")
+    mems = [r["peak_extra_GiB"] for r in rs if r["peak_extra_GiB"] == r["peak_extra_GiB"]]
     print(f"B={B} N={N} K={K} {m:22s} {med:9.3f} ms [{min(r['median_ms'] for r in rs):.3f}-"
-          f"{max(r['median_ms'] for r in rs):.3f}] n={len(rs)} | {s1:6.2f}x / {s2:6.2f}x | "
-          f"{max(r['peak_extra_GiB'] for r in rs):6.2f} GiB | {min(r['exact_match_pct'] for r in rs):.4f}% "
-          f"{max(r['strict_violations'] for r in rs)}", flush=True)
+          f"{max(r['median_ms'] for r in rs):.3f}] n={len(rs)} | {s1:6.2f}x / {s2:6.2f}x (n={n1}/{n2}) | "
+          f"ratio {q1:6.2f}x / {q2:6.2f}x | {(max(mems) if mems else float('nan')):6.2f} GiB | "
+          f"{min(r['exact_match_pct'] for r in rs):.4f}% strict {max(r['strict_violations'] for r in rs)} "
+          f"tol2e-2 {max(r['violations_tol2e2'] for r in rs)} ties {max(r['exact_ties'] for r in rs)}", flush=True)
+errs = [r for r in rows if "error" in r]
+print(f"ERRORS: {len(errs)}", flush=True)
+for r in errs:
+    print("ERROR_ROW", r["B"], r["N"], r["K"], r["seed"], r["method"], r["error"], flush=True)
