@@ -10,6 +10,25 @@
 
 **Baseline choice.** A speedup is only as meaningful as the baseline it is measured against, so I did not stop at one baseline. I first reproduced the authors' own baseline (121.7 ms against the paper's 122.5 ms) to confirm my setup matches theirs. Then I measured progressively stronger standard baselines, ending with the strongest one I could build from plain PyTorch. For runs 1–3 the verdict rests on that strongest baseline; run 4 decides against eager `std_fp16` (the baseline the criterion names) and keeps the compiled baselines as secondary evidence. I checked FlashAssign's assignments for exactness against fp64.
 
+## The authors' own definition of "standard" (OpenReview forum WVswOFOoe5)
+
+- **The question.** Reviewer LLwd asked what the Figure 4 "standard" assignment is.
+- **The authors' answer.** In their rebuttal (note uT8Xn5k14a), the authors said it is eager PyTorch that materializes the **FP32** N×K distance matrix before argmin (CUDA 12.8, D = 128).
+- **My numbers against that baseline.** My `std_fp32acc` arm is exactly this: the same fp16 inputs, with an fp32 N×K matrix.
+  - Eager fp32: 99.21 ms. FlashAssign is 13.27x (default) / 16.21x (autotuned) faster.
+  - `torch.compile`, fp32: 89.74 ms. FlashAssign is 12.00x / 14.78x faster.
+  - The authors' own chunked baseline: 121.69 ms. FlashAssign is 16.27x / 19.89x faster, close to the paper's 21.2x.
+  - So against the baseline the authors describe, the speed-up is above the claim card's ~10x line.
+  - My FALSIFIED verdict rests on the fp16 standard baselines (eager `baddbmm` 5.87x / 7.18x, compiled 1.81x / 2.23x).
+  - Those baselines are not exact: they agree with fp64 on about 99.8% of assignments, while FlashAssign is 100% exact.
+  - The claim card asks for "a reasonable standard baseline (PyTorch/cuBLAS matmul + argmin)" and does not fix its precision. A reader who requires the baseline to be exact, or to match the authors' FP32 definition, should read the speed claim as holding at 12–16x (below the paper's 17.5–21.2x, above 10x).
+- **The authors' own statements on precision do not agree with each other:**
+  - the repository README says the in-core plots were "Tested on NVIDIA H200 GPU with FP16 precision";
+  - the rebuttal to reviewer CC8g says "All latency comparisons use FP32";
+  - the rebuttal to reviewer YLVM reports a B200 comparison "with FP16 inputs";
+  - the paper itself names no precision anywhere.
+- **Exactness wording.** In the same rebuttal (uT8Xn5k14a) the authors write that they will replace "identical" with "numerically equivalent convergence".
+
 ## Run 4: decision rules, committed and pushed before run 4 started
 
 Run 4 (`falsify/bench_full.py`) adds, at all six Figure 4 shapes and over seeds 0–4: peak extra GPU memory for every method, exactness on all B×N rows against fp64, all raw per-repetition times, a FAISS GPU brute-force arm, and a repeat at the headline shape on a CUDA 13 build of PyTorch. Fixed in advance:
