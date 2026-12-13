@@ -6,6 +6,8 @@
 
 **Criterion (claim card).** On an H200 or comparable Hopper GPU, with a reasonable standard baseline (PyTorch/cuBLAS matmul + argmin), the claim is falsified if the speedup at the headline shape is well below ~10x, or if the assignments are not exact.
 
+**Decision rule.** I wrote this rule down after the runs. The 10x threshold and the exactness requirement come from the claim card, not from me. The rule: FALSIFIED if, at the headline shape, the default FlashAssign is less than 10x faster than the fastest standard PyTorch/cuBLAS baseline (matmul + argmin, no hand-written kernel) that agrees with fp64 on at least 99% of assignments, or if FlashAssign's assignments are not exact against fp64. Measured: 1.81x against the compiled baseline (99.84% agreement) and 5.87x against the eager one, with FlashAssign 100% exact. Both speed-ups are below 10x.
+
 **Baseline choice.** A speedup is only as meaningful as the baseline it is measured against, so I did not stop at one baseline. I first reproduced the authors' own baseline (121.7 ms against the paper's 122.5 ms) to confirm my setup matches theirs. Then I measured progressively stronger standard baselines, ending with the strongest one I could build from plain PyTorch. The verdict rests on that strongest baseline, and I checked FlashAssign's assignments for exactness against fp64.
 
 ## Result at the headline shape
