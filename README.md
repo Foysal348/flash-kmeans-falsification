@@ -27,7 +27,7 @@ Two runs on two separate 1× H200 VMs, both on the paper stack. Run 1 (`bench_as
 1. **The paper's baseline reproduces.** The authors' chunked torch function gives 121.7 ms against the paper's 122.5 ms, and it matches at every paper shape (14.3 / 58.5 / 121.7 / 60.8 / 28.9 / 119.9 ms vs the paper's ~14.6 / 57.3 / 122.5 / 61.2 / 29.3 / 114.6). So the paper's numbers are measured honestly, and against that baseline I get 16–20x.
 2. **That baseline is slow, though.** A single standard `baddbmm` + `argmin`, which is exactly the "PyTorch/cuBLAS matmul + argmin" the criterion names, runs 2.8x faster than the authors' function. Its exactness is the same as the authors' baseline.
 3. **Against it, FlashAssign is 5.9x (default) / 7.2x (autotuned) faster.** That is well below ~10x. Across all six paper shapes the range is 4.6–5.9x (default) / 5.6–7.2x (autotuned). The full table is in [results/SUMMARY.md](results/SUMMARY.md).
-4. **With `torch.compile`, the gap shrinks to about 2x.** Writing the distance the textbook way (`‖x‖² + ‖c‖² − 2·x·cᵀ`, fp16 matmul, fp32 elementwise) and compiling it with Inductor's `max-autotune` gives 13.56 ms at the headline shape. FlashAssign is then only **1.81x (default) / 2.23x (autotuned)** faster, and 1.68–1.97x / 1.84–2.23x across all six paper shapes ([results/compile/SUMMARY.md](results/compile/SUMMARY.md)). Like FlashAssign, the compiled baseline is plain PyTorch with no hand-written kernel. It is also slightly more accurate than the eager fp16 baselines (99.84% exact match against fp64 vs 99.69%, 0 violations at 2e-2). I have not inspected the generated Triton kernels, so I do not claim how Inductor reaches this speed. The measured time is what the verdict uses.
+4. **With `torch.compile`, the gap shrinks to about 2x.** Writing the distance the textbook way (`‖x‖² + ‖c‖² − 2·x·cᵀ`, fp16 matmul, fp32 elementwise) and compiling it with Inductor's `max-autotune` gives 13.56 ms at the headline shape. FlashAssign is then only **1.81x (default) / 2.23x (autotuned)** faster, and 1.68–1.97x / 1.84–2.23x across all six paper shapes ([results/compile/SUMMARY.md](results/compile/SUMMARY.md)). Unlike FlashAssign, the compiled baseline needs no hand-written kernel: it is plain PyTorch. It is also slightly more accurate than the eager fp16 baselines (99.84% exact match against fp64 vs 99.69%, 0 violations at 2e-2). I inspected how it gets there (run 3, [results/inspect/](results/inspect/), generated code in `torch_compile_debug.tgz`). Inductor emits only two kernels: one cuBLAS GEMM (`extern_kernels.bmm`) that writes the full N×K fp16 distance matrix (17.2 GB, measured peak extra memory 17.19 GB), then one generated Triton reduction (`triton_red_fused__to_copy_add_argmin_mul_sub_0`) that reads that matrix once, adds the norms, and takes the argmin. It does not fuse or tile anything the way FlashAssign does. It just avoids the eager path's wasted passes. The profiler shows where eager `baddbmm` loses time: it first copies the broadcast `‖c‖²` bias into the 17.2 GB output (13.4 ms), and then eager `argmin` takes 17.4 ms. The GEMM itself takes 14.0 ms. So a conventional, fully materializing two-kernel pipeline already comes within about 2x of FlashAssign. FlashAssign uses no extra memory (0.00 GB peak extra); that is its real advantage, not a 17–21x speed gap.
 5. **Exactness holds for FlashAssign.** It matched an fp64 `cdist` reference on 100% of checked rows in every run, with 0 violations. The fp16 baselines (the authors' and mine) differ on ~0.25–0.33% of rows, but only at near-ties: 0 violations at 2e-2 relative tolerance. The exactness branch of the criterion is not triggered.
 6. **Side finding.** The paper says its default heuristic is within 0.3% of autotuning. On H200 I measured a gap of about 22% at the headline shape (7.48 vs 6.12 ms).
 
@@ -42,7 +42,7 @@ Two runs on two separate 1× H200 VMs, both on the paper stack. Run 1 (`bench_as
 
 ## Compute
 
-Each run used a fresh 1× H200 VM on Lor Compute (Mirendil's hackathon credit), driven by the Lor agent with the prompts in `docs/LOR_PROMPTS.md`. Both VMs were deleted after the run: `lor vm get` reported `VM_STATE_DELETED`, at 2026-12-12T19:41:05Z (run 1) and 2026-12-13T13:39:59Z (run 2). Estimated GPU cost was about $1.16 and $1.15 (VM rate × runtime, as reported by the agent).
+Each run used a fresh 1× H200 VM on Lor Compute (Mirendil's hackathon credit), driven by the Lor agent with the prompts in `docs/LOR_PROMPTS.md`. All VMs were deleted after the run: `lor vm get` reported `VM_STATE_DELETED`, at 2026-12-12T19:41:05Z (run 1), 2026-12-13T13:39:59Z (run 2) and 2026-12-13T16:05:50Z (run 3, kernel inspection). Estimated GPU cost was about $1.16, $1.15 and $0.34 (VM rate $5.43/h × runtime, as reported by the agent).
 
 ## Repository layout
 
@@ -50,11 +50,13 @@ Each run used a fresh 1× H200 VM on Lor Compute (Mirendil's hackathon credit), 
 falsify/
   bench_assign.py    benchmark that produced every number above (sha256 c06e98a9...; all methods + fp64 exactness check)
   bench_compile.py   run 2: torch.compile baselines (sha256 5d6c7a17...), same inputs, timing and fp64 check
+  inspect_compile.py run 3: profiler kernel tables, peak memory and Inductor code (sha256 ec89223e...)
   summarize.py       builds results/SUMMARY.md from the CSVs
-results/             run 1 CSVs and SUMMARY.md; results/compile/ = run 2 CSVs and SUMMARY.md; pip_freeze, nvidia-smi
+results/             run 1 CSVs and SUMMARY.md; results/compile/ = run 2 CSVs and SUMMARY.md; pip_freeze, nvidia-smi;
+                     results/inspect/ = run 3 kernel tables, inspect_summary.json, generated code (torch_compile_debug.tgz)
 logs/                full stdout of every job and the VM run log (run_all.log); logs/compile/ = run 2
-lor_runs/            the cloud agent's verbatim reports and the original results tarballs of both runs
-docs/LOR_PROMPTS.md  the exact prompts used to run the jobs on a cloud H200 VM
+lor_runs/            the cloud agent's verbatim reports and the original results tarballs of all three runs
+docs/LOR_PROMPTS.md  the exact prompts used (run 3: docs/LOR_PROMPT_D.txt) to run the jobs on a cloud H200 VM
 ```
 
 ## Reproduce
@@ -70,6 +72,6 @@ python falsify/bench_assign.py --shapes '1,1048576,1024;1,1048576,4096;1,1048576
 python <this repo>/falsify/summarize.py results
 ```
 
-For run 2, replace the script with `bench_compile.py` and the output names with `compile_*` (sequence in `logs/compile/run_all.log`).
+For run 2, replace the script with `bench_compile.py` and the output names with `compile_*` (sequence in `logs/compile/run_all.log`). For run 3: `TORCH_COMPILE_DEBUG=1 TORCH_LOGS=output_code python falsify/inspect_compile.py --out results/inspect`.
 
 The run 1 script has sha256 `c06e98a9c8e1e66fe9d1ea9c285f907e64da21b7238636444bba560bfd2cf256` (logged in `logs/run_all.log`).

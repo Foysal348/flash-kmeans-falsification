@@ -1,0 +1,135 @@
+{
+ "gpu": "NVIDIA H200",
+ "torch": "2.7.1+cu128",
+ "B": 1,
+ "N": 1048576,
+ "K": 8192,
+ "d": 128,
+ "methods": {
+  "flash": {
+   "peak_extra_gb": 0.0,
+   "agreement_with_flash": 1.0,
+   "gpu_ms_per_call": 7.445654199999999,
+   "kernels": [
+    {
+     "kernel": "_euclid_assign_kernel",
+     "calls_per_iter": 1.0,
+     "gpu_ms_per_iter": 7.445654199999999
+    }
+   ]
+  },
+  "flash_autotune": {
+   "peak_extra_gb": 0.0,
+   "agreement_with_flash": 1.0,
+   "gpu_ms_per_call": 4.7386344,
+   "kernels": [
+    {
+     "kernel": "_euclid_assign_kernel",
+     "calls_per_iter": 0.8,
+     "gpu_ms_per_iter": 4.7386344
+    }
+   ]
+  },
+  "std_fp16": {
+   "peak_extra_gb": 17.205035008,
+   "agreement_with_flash": 0.9973211288452148,
+   "gpu_ms_per_call": 44.7301402,
+   "kernels": [
+    {
+     "kernel": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<c10::Half, at::native::ArgMinOps<float>, unsigned int, long, 4, 4> >(at::native::ReduceOp<c10::Half, at::native::ArgMinOps<float>, unsigned int, long, 4, 4>)",
+     "calls_per_iter": 8.0,
+     "gpu_ms_per_iter": 17.357782100000012
+    },
+    {
+     "kernel": "nvjet_hsh_256x160_64x4_1x2_h_badd_coopA_TNT",
+     "calls_per_iter": 1.0,
+     "gpu_ms_per_iter": 13.978608899999998
+    },
+    {
+     "kernel": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#10}::operator()() const::{lambda(c10::Half)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#10}::operator()() const::{lambda(c10::Half)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#10}::operator()() const::{lambda(c10::Half)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#10}::operator()() const::{lambda(c10::Half)#1} const&)::{lambda(int)#1})",
+     "calls_per_iter": 7.9,
+     "gpu_ms_per_iter": 13.387640099999986
+    },
+    {
+     "kernel": "nvjet_hsh_64x32_64x16_2x1_v_badd_TNT",
+     "calls_per_iter": 1.0,
+     "gpu_ms_per_iter": 0.0037601000000020575
+    },
+    {
+     "kernel": "Memset (Device)",
+     "calls_per_iter": 1.0,
+     "gpu_ms_per_iter": 0.001228999999998814
+    },
+    {
+     "kernel": "void at::native::vectorized_elementwise_kernel<8, at::native::float16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::float16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul>)",
+     "calls_per_iter": 0.9,
+     "gpu_ms_per_iter": 0.001120000000004802
+    }
+   ]
+  },
+  "compile_max_nocg": {
+   "peak_extra_gb": 17.188257792,
+   "agreement_with_flash": 0.9973211288452148,
+   "gpu_ms_per_call": 33.800165,
+   "kernels": [
+    {
+     "kernel": "nvjet_hsh_256x160_64x4_1x2_h_badd_coopA_TNT",
+     "calls_per_iter": 1.0,
+     "gpu_ms_per_iter": 13.9754755
+    },
+    {
+     "kernel": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#10}::operator()() const::{lambda(c10::Half)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#10}::operator()() const::{lambda(c10::Half)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#10}::operator()() const::{lambda(c10::Half)#1}>(at::TensorIteratorBase&, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#10}::operator()() const::{lambda(c10::Half)#1} const&)::{lambda(int)#1})",
+     "calls_per_iter": 7.9,
+     "gpu_ms_per_iter": 13.387067999999989
+    },
+    {
+     "kernel": "triton_red_fused_argmin_1",
+     "calls_per_iter": 1.0,
+     "gpu_ms_per_iter": 6.4316470999999975
+    },
+    {
+     "kernel": "nvjet_hsh_64x32_64x16_2x1_v_badd_TNT",
+     "calls_per_iter": 1.0,
+     "gpu_ms_per_iter": 0.004009700000007797
+    },
+    {
+     "kernel": "triton_poi_fused__to_copy_0",
+     "calls_per_iter": 0.9,
+     "gpu_ms_per_iter": 0.0010559000000001106
+    },
+    {
+     "kernel": "Memset (Device)",
+     "calls_per_iter": 1.0,
+     "gpu_ms_per_iter": 0.0009088000000037937
+    }
+   ]
+  },
+  "compile_unfused_nocg": {
+   "peak_extra_gb": 17.188257792,
+   "agreement_with_flash": 0.9985904693603516,
+   "gpu_ms_per_call": 12.405761199999999,
+   "kernels": [
+    {
+     "kernel": "triton_red_fused__to_copy_add_argmin_mul_sub_0",
+     "calls_per_iter": 1.0,
+     "gpu_ms_per_iter": 7.1673791
+    },
+    {
+     "kernel": "nvjet_hsh_256x160_64x4_1x2_h_bz_coopA_TNT",
+     "calls_per_iter": 0.9,
+     "gpu_ms_per_iter": 5.2339341
+    },
+    {
+     "kernel": "nvjet_hsh_64x32_64x16_2x1_v_bz_TNT",
+     "calls_per_iter": 0.9,
+     "gpu_ms_per_iter": 0.0035583999999988006
+    },
+    {
+     "kernel": "Memset (Device)",
+     "calls_per_iter": 0.9,
+     "gpu_ms_per_iter": 0.0008896000000004279
+    }
+   ]
+  }
+ }
+}
