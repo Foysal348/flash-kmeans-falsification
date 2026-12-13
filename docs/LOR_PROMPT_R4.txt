@@ -4,6 +4,7 @@ Run 4 for the Flash-KMeans job (arXiv 2603.09229): memory, full exactness, 5 see
 
 2. Setup, stack A (the paper stack), in a venv:
    ```
+   apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-venv python3.12-venv
    python3 -m venv /opt/stackA && source /opt/stackA/bin/activate
    pip install -q --upgrade pip
    pip install -q torch==2.7.1 --index-url https://download.pytorch.org/whl/cu128
