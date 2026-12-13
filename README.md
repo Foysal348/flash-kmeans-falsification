@@ -40,6 +40,10 @@ Two runs on two separate 1× H200 VMs, both on the paper stack. Run 1 (`bench_as
 - The authors' selftest (`logs/authors_selftest.log`) reports a single near-tie mismatch against its own fp16 reference. This is not evidence against FlashAssign's exactness, which I checked against fp64.
 - One GPU model, two separate VMs. FlashAssign and eager `baddbmm` timings agree between the two VMs to within 1% (7.48 vs 7.48 ms, 43.93 vs 43.92 ms). Run-to-run spread was under 1%, except the compiled fused baseline (13.1–16.2 ms; median used).
 
+## Compute
+
+Each run used a fresh 1× H200 VM on Lor Compute (Mirendil's hackathon credit), driven by the Lor agent with the prompts in `docs/LOR_PROMPTS.md`. Both VMs were deleted after the run: `lor vm get` reported `VM_STATE_DELETED`, at 2026-12-12T19:41:05Z (run 1) and 2026-12-13T13:39:59Z (run 2). Estimated GPU cost was about $1.16 and $1.15 (VM rate × runtime, as reported by the agent).
+
 ## Repository layout
 
 ```
