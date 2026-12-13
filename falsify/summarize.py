@@ -9,7 +9,7 @@ import sys
 import pandas as pd
 
 d = sys.argv[1] if len(sys.argv) > 1 else "results"
-files = [f for f in glob.glob(os.path.join(d, "bench_*.csv"))]
+files = [f for f in glob.glob(os.path.join(d, "*.csv")) if "smoke" not in os.path.basename(f)]
 df = pd.concat([pd.read_csv(f).assign(src=os.path.basename(f)) for f in files])
 df = df.dropna(subset=["median_ms"])
 
@@ -18,7 +18,8 @@ s = g.agg(ms=("median_ms", "median"), ms_min=("median_ms", "min"), ms_max=("medi
           runs=("median_ms", "size"), exact_pct_min=("exact_match_pct", "min"),
           strict_viol_max=("strict_violations", "max"), viol_2e2_max=("violations_tol2e2", "max")).reset_index()
 
-order = ["flash", "flash_autotune", "authors_ref", "authors_fallback", "std_fp16", "std_chunk", "std_fp32acc"]
+order = ["flash", "flash_autotune", "authors_ref", "authors_fallback", "std_fp16", "std_chunk", "std_fp32acc",
+         "compile_default", "compile_max_nocg", "compile_max", "compile_fp32_max_nocg", "compile_unfused_nocg"]
 print("# H200 summary (median over all runs of each shape)\n")
 for (B, N, K, dd), sub in s.groupby(["B", "N", "K", "d"]):
     sub = sub.set_index("method").reindex([m for m in order if m in set(sub.method)])

@@ -1,6 +1,6 @@
 # Flash-KMeans (arXiv 2603.09229): the FlashAssign speedup claim, re-measured on H200
 
-**Verdict: FALSIFIED** under the claim card's criterion. Evidence strength: moderate to strong (see caveats).
+**Verdict: FALSIFIED** under the claim card's criterion. Evidence strength: strong. A plain `torch.compile` of the textbook distance formula brings FlashAssign's advantage down to about 2x.
 
 **Claim (paper, Figure 4 left).** FlashAssign is 17.5–21.2x faster than the standard assignment on an H200 at d=128. At the headline shape (B=1, N=1M, K=8192) the paper reports 122.5 ms → 5.8 ms.
 
@@ -8,7 +8,7 @@
 
 ## Result at the headline shape
 
-Setup: 1× NVIDIA H200, paper stack (torch 2.7.1+cu128, triton 3.3.1, CUDA 12.8), fp16 inputs, TF32 off. 7 runs (seeds 0–4, plus the headline shape inside the two paper-shape runs); medians, range in brackets.
+Two runs on two separate 1× H200 VMs, both on the paper stack. Run 1 (`bench_assign.py`) times eager baselines; run 2 (`bench_compile.py`) times `torch.compile` baselines and re-times FlashAssign and the eager `baddbmm` baseline in the same process. Common setup: 1× NVIDIA H200, paper stack (torch 2.7.1+cu128, triton 3.3.1, CUDA 12.8), fp16 inputs, TF32 off. 7 runs (seeds 0–4, plus the headline shape inside the two paper-shape runs); medians, range in brackets.
 
 | baseline | ms | FlashAssign speedup (heuristic / autotuned) |
 |---|---|---|
@@ -18,30 +18,38 @@ Setup: 1× NVIDIA H200, paper stack (torch 2.7.1+cu128, triton 3.3.1, CUDA 12.8)
 | same, in 262k-row chunks | 43.35 | 5.80x / 7.08x |
 | same, fp32 | 99.21 | 13.27x / 16.21x |
 | authors' own baseline (`euclid_assign_torch_native_chunked`) | 121.69 | 16.27x / 19.89x |
+| *run 2:* FlashAssign default / autotuned (re-timed) | 7.48 / 6.07 | – |
+| *run 2:* eager `baddbmm` fp16 (re-timed) | 43.92 | 5.87x / 7.23x |
+| *run 2:* `torch.compile(baddbmm…argmin)`, max-autotune | 33.33 | 4.46x / 5.49x |
+| ***run 2:* `torch.compile` of `‖x‖² + ‖c‖² − 2·bmm(x, cᵀ)` then `argmin`, max-autotune** | **13.56** | **1.81x / 2.23x** |
+| *run 2:* same as the line above but fp32 `baddbmm` (exact) | 89.74 | 12.00x / 14.78x |
 
 1. **The paper's baseline reproduces.** The authors' chunked torch function gives 121.7 ms against the paper's 122.5 ms, and it matches at every paper shape (14.3 / 58.5 / 121.7 / 60.8 / 28.9 / 119.9 ms vs the paper's ~14.6 / 57.3 / 122.5 / 61.2 / 29.3 / 114.6). So the paper's numbers are measured honestly, and against that baseline I get 16–20x.
 2. **That baseline is slow, though.** A single standard `baddbmm` + `argmin`, which is exactly the "PyTorch/cuBLAS matmul + argmin" the criterion names, runs 2.8x faster than the authors' function. Its exactness is the same as the authors' baseline.
 3. **Against it, FlashAssign is 5.9x (default) / 7.2x (autotuned) faster.** That is well below ~10x. Across all six paper shapes the range is 4.6–5.9x (default) / 5.6–7.2x (autotuned). The full table is in [results/SUMMARY.md](results/SUMMARY.md).
-4. **Exactness holds for FlashAssign.** It matched an fp64 `cdist` reference on 100% of checked rows in every run, with 0 violations. The fp16 baselines (the authors' and mine) differ on ~0.25–0.33% of rows, but only at near-ties: 0 violations at 2e-2 relative tolerance. The exactness branch of the criterion is not triggered.
-5. **Side finding.** The paper says its default heuristic is within 0.3% of autotuning. On H200 I measured a gap of about 22% at the headline shape (7.48 vs 6.12 ms).
+4. **With `torch.compile`, the gap shrinks to about 2x.** Writing the distance the textbook way (`‖x‖² + ‖c‖² − 2·x·cᵀ`, fp16 matmul, fp32 elementwise) and compiling it with Inductor's `max-autotune` gives 13.56 ms at the headline shape. FlashAssign is then only **1.81x (default) / 2.23x (autotuned)** faster, and 1.68–1.97x / 1.84–2.23x across all six paper shapes ([results/compile/SUMMARY.md](results/compile/SUMMARY.md)). Like FlashAssign, the compiled baseline is plain PyTorch with no hand-written kernel. It is also slightly more accurate than the eager fp16 baselines (99.84% exact match against fp64 vs 99.69%, 0 violations at 2e-2). I have not inspected the generated Triton kernels, so I do not claim how Inductor reaches this speed. The measured time is what the verdict uses.
+5. **Exactness holds for FlashAssign.** It matched an fp64 `cdist` reference on 100% of checked rows in every run, with 0 violations. The fp16 baselines (the authors' and mine) differ on ~0.25–0.33% of rows, but only at near-ties: 0 violations at 2e-2 relative tolerance. The exactness branch of the criterion is not triggered.
+6. **Side finding.** The paper says its default heuristic is within 0.3% of autotuning. On H200 I measured a gap of about 22% at the headline shape (7.48 vs 6.12 ms).
 
 ## Caveats
 
 - "Well below ~10x" is not a precise threshold. 5.9x / 7.2x is clearly below 10x, but the call is a judgement.
-- Against an **exact fp32** baseline, the speedup is 13–16x. If the "standard" baseline must be exact, the claim is closer to holding, though still below 17.5x.
-- I did not measure `torch.compile` or hand-written fused baselines. Those can only be faster than `baddbmm`, which would push the speedup lower, not higher.
+- Against an **exact fp32** baseline, the speedup is 12–16x (eager or compiled). If the "standard" baseline has to be bit-exact, the claim is closer to holding, though still below the paper's 17.5x. The criterion names a "PyTorch/cuBLAS matmul + argmin" baseline, which is fp16 in the authors' own code.
+- The best baseline (1.8x / 2.2x) is a compiled one. The verdict does not depend on it: the eager single-call cuBLAS baseline already gives 5.9x / 7.2x.
+- I did not write a custom fused kernel for the baseline. One could only make the baseline faster and the speedup smaller.
 - The authors' selftest (`logs/authors_selftest.log`) reports a single near-tie mismatch against its own fp16 reference. This is not evidence against FlashAssign's exactness, which I checked against fp64.
-- One GPU and one node. Run-to-run spread was under 1%.
+- One GPU model, two separate VMs. FlashAssign and eager `baddbmm` timings agree between the two VMs to within 1% (7.48 vs 7.48 ms, 43.93 vs 43.92 ms). Run-to-run spread was under 1%, except the compiled fused baseline (13.1–16.2 ms; median used).
 
 ## Repository layout
 
 ```
 falsify/
   bench_assign.py    benchmark that produced every number above (sha256 c06e98a9...; all methods + fp64 exactness check)
-  bench_compile.py   follow-up: torch.compile baselines (default / max-autotune, fp16 / fp32), same protocol
+  bench_compile.py   run 2: torch.compile baselines (sha256 5d6c7a17...), same inputs, timing and fp64 check
   summarize.py       builds results/SUMMARY.md from the CSVs
-results/             raw CSVs from the H200 run, SUMMARY.md, pip_freeze.txt, nvidia_smi_end.txt
-logs/                full stdout of every job, the authors' selftest and the complete VM run log (run_all.log)
+results/             run 1 CSVs and SUMMARY.md; results/compile/ = run 2 CSVs and SUMMARY.md; pip_freeze, nvidia-smi
+logs/                full stdout of every job and the VM run log (run_all.log); logs/compile/ = run 2
+lor_runs/            the cloud agent's verbatim reports and the original results tarballs of both runs
 docs/LOR_PROMPTS.md  the exact prompts used to run the jobs on a cloud H200 VM
 ```
 
@@ -58,4 +66,6 @@ python falsify/bench_assign.py --shapes '1,1048576,1024;1,1048576,4096;1,1048576
 python <this repo>/falsify/summarize.py results
 ```
 
-The script I ran has sha256 `c06e98a9c8e1e66fe9d1ea9c285f907e64da21b7238636444bba560bfd2cf256` (logged in `logs/run_all.log`).
+For run 2, replace the script with `bench_compile.py` and the output names with `compile_*` (sequence in `logs/compile/run_all.log`).
+
+The run 1 script has sha256 `c06e98a9c8e1e66fe9d1ea9c285f907e64da21b7238636444bba560bfd2cf256` (logged in `logs/run_all.log`).

@@ -1,0 +1,19 @@
+GPU: NVIDIA H200 | torch 2.7.1+cu128 | CUDA 12.8 | python 3.12.3
+triton 3.3.1
+
+== B=1 N=1048576 K=8192 d=128 | free GPU memory 148.1 GB
+flash                  median     7.478 ms  (min 7.466, max 7.495) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+flash_autotune         median     6.045 ms  (min 6.035, max 6.121) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+std_fp16               median    43.918 ms  (min 43.901, max 43.967) | exact match 99.685%, strict violations 62/20000, violations at 2e-2 tol 0/20000
+compile_default        median    36.291 ms  (min 36.265, max 36.344) | exact match 99.685%, strict violations 62/20000, violations at 2e-2 tol 0/20000
+compile_max_nocg       median    33.327 ms  (min 33.301, max 33.363) | exact match 99.685%, strict violations 62/20000, violations at 2e-2 tol 0/20000
+compile_max            median    33.444 ms  (min 33.425, max 33.470) | exact match 99.685%, strict violations 62/20000, violations at 2e-2 tol 0/20000
+compile_fp32_max_nocg  median    89.823 ms  (min 89.665, max 90.174) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+compile_unfused_nocg   median    13.582 ms  (min 13.198, max 14.166) | exact match 99.840%, strict violations 32/20000, violations at 2e-2 tol 0/20000
+wrote results/compile_main_s2.csv (8 rows so far)
+B=1 N=1048576 K=8192: FlashAssign is 5.87x (autotuned 7.27x) faster than std_fp16
+B=1 N=1048576 K=8192: FlashAssign is 4.85x (autotuned 6.00x) faster than compile_default
+B=1 N=1048576 K=8192: FlashAssign is 4.46x (autotuned 5.51x) faster than compile_max_nocg
+B=1 N=1048576 K=8192: FlashAssign is 4.47x (autotuned 5.53x) faster than compile_max
+B=1 N=1048576 K=8192: FlashAssign is 12.01x (autotuned 14.86x) faster than compile_fp32_max_nocg
+B=1 N=1048576 K=8192: FlashAssign is 1.82x (autotuned 2.25x) faster than compile_unfused_nocg

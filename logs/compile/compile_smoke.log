@@ -1,0 +1,60 @@
+GPU: NVIDIA H200 | torch 2.7.1+cu128 | CUDA 12.8 | python 3.12.3
+triton 3.3.1
+
+== B=1 N=65536 K=1024 d=128 | free GPU memory 149.4 GB
+flash                  median     0.130 ms  (min 0.122, max 0.140) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+flash_autotune         median     0.129 ms  (min 0.122, max 0.133) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+std_fp16               median     0.323 ms  (min 0.323, max 0.329) | exact match 99.815%, strict violations 37/20000, violations at 2e-2 tol 0/20000
+compile_default        median     0.393 ms  (min 0.383, max 0.401) | exact match 99.815%, strict violations 37/20000, violations at 2e-2 tol 0/20000
+AUTOTUNE baddbmm(1x65536x1024, 1x65536x128, 1x128x1024)
+  triton_bmm_12 0.0867 ms 100.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=128, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=4
+  triton_bmm_17 0.0869 ms 99.8% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_16 0.0883 ms 98.2% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_13 0.0888 ms 97.7% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_11 0.0903 ms 96.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_9 0.0915 ms 94.8% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_14 0.0954 ms 90.9% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_6 0.0969 ms 89.5% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=4
+  triton_bmm_10 0.0994 ms 87.2% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_8 0.1057 ms 82.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=128, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=5, num_warps=4
+SingleProcess AUTOTUNE benchmarking takes 1.2505 seconds and 1.7065 seconds precompiling for 20 choices
+compile_max_nocg       median     0.189 ms  (min 0.189, max 0.205) | exact match 99.820%, strict violations 36/20000, violations at 2e-2 tol 0/20000
+compile_max            median     0.216 ms  (min 0.211, max 0.255) | exact match 99.820%, strict violations 36/20000, violations at 2e-2 tol 0/20000
+/usr/local/lib/python3.12/dist-packages/torch/_inductor/compile_fx.py:236: UserWarning: TensorFloat32 tensor cores for float32 matrix multiplication available but not enabled. Consider setting `torch.set_float32_matmul_precision('high')` for better performance.
+  warnings.warn(
+E1213 13:29:55.828000 263 torch/_inductor/select_algorithm.py:2100] [1/0] Runtime error during autotuning: 
+E1213 13:29:55.828000 263 torch/_inductor/select_algorithm.py:2100] [1/0] No valid triton configs. OutOfResources: out of resource: shared memory, Required: 262144, Hardware limit: 232448. Reducing block sizes or `num_stages` may help.. 
+E1213 13:29:55.828000 263 torch/_inductor/select_algorithm.py:2100] [1/0] Ignoring this choice.
+AUTOTUNE baddbmm(1x65536x1024, 1x65536x128, 1x128x1024)
+  baddbmm 0.6704 ms 100.0% 
+  triton_bmm_49 0.8651 ms 77.5% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_51 0.8682 ms 77.2% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_47 0.8749 ms 76.6% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_53 0.8951 ms 74.9% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=8
+  triton_bmm_44 1.2589 ms 53.2% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=4
+  triton_bmm_43 1.2624 ms 53.1% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=4
+  triton_bmm_52 1.2908 ms 51.9% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_48 1.2932 ms 51.8% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_54 1.3091 ms 51.2% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+SingleProcess AUTOTUNE benchmarking takes 1.7003 seconds and 6.0858 seconds precompiling for 20 choices
+compile_fp32_max_nocg  median     0.798 ms  (min 0.797, max 0.810) | exact match 99.995%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+AUTOTUNE bmm(1x65536x128, 1x128x1024)
+  triton_bmm_73 0.0675 ms 100.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  bmm 0.0700 ms 96.4% 
+  triton_bmm_66 0.0714 ms 94.5% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_74 0.0737 ms 91.6% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_70 0.0745 ms 90.5% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_69 0.0789 ms 85.4% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=128, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=4
+  triton_bmm_68 0.0799 ms 84.4% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_71 0.0826 ms 81.6% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_67 0.0841 ms 80.2% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_72 0.0865 ms 78.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=8
+SingleProcess AUTOTUNE benchmarking takes 1.1915 seconds and 1.2230 seconds precompiling for 20 choices
+compile_unfused_nocg   median     0.162 ms  (min 0.159, max 0.168) | exact match 99.900%, strict violations 20/20000, violations at 2e-2 tol 0/20000
+wrote results/compile_smoke.csv (8 rows so far)
+B=1 N=65536 K=1024: FlashAssign is 2.49x (autotuned 2.51x) faster than std_fp16
+B=1 N=65536 K=1024: FlashAssign is 3.03x (autotuned 3.05x) faster than compile_default
+B=1 N=65536 K=1024: FlashAssign is 1.46x (autotuned 1.47x) faster than compile_max_nocg
+B=1 N=65536 K=1024: FlashAssign is 1.66x (autotuned 1.67x) faster than compile_max
+B=1 N=65536 K=1024: FlashAssign is 6.15x (autotuned 6.20x) faster than compile_fp32_max_nocg
+B=1 N=65536 K=1024: FlashAssign is 1.25x (autotuned 1.26x) faster than compile_unfused_nocg

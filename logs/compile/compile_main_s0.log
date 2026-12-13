@@ -1,0 +1,21 @@
+GPU: NVIDIA H200 | torch 2.7.1+cu128 | CUDA 12.8 | python 3.12.3
+triton 3.3.1
+
+== B=1 N=1048576 K=8192 d=128 | free GPU memory 148.1 GB
+flash                  median     7.530 ms  (min 7.516, max 7.548) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+flash_autotune         median     6.093 ms  (min 6.037, max 6.121) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+std_fp16               median    43.911 ms  (min 43.898, max 43.980) | exact match 99.745%, strict violations 51/20000, violations at 2e-2 tol 0/20000
+compile_default        median    36.277 ms  (min 36.254, max 36.322) | exact match 99.745%, strict violations 51/20000, violations at 2e-2 tol 0/20000
+compile_max_nocg       median    33.330 ms  (min 33.302, max 33.447) | exact match 99.745%, strict violations 51/20000, violations at 2e-2 tol 0/20000
+compile_max            median    33.448 ms  (min 33.428, max 33.503) | exact match 99.745%, strict violations 51/20000, violations at 2e-2 tol 0/20000
+/usr/local/lib/python3.12/dist-packages/torch/_inductor/compile_fx.py:236: UserWarning: TensorFloat32 tensor cores for float32 matrix multiplication available but not enabled. Consider setting `torch.set_float32_matmul_precision('high')` for better performance.
+  warnings.warn(
+compile_fp32_max_nocg  median    89.732 ms  (min 89.663, max 89.841) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+compile_unfused_nocg   median    13.256 ms  (min 13.083, max 16.159) | exact match 99.860%, strict violations 28/20000, violations at 2e-2 tol 0/20000
+wrote results/compile_main_s0.csv (8 rows so far)
+B=1 N=1048576 K=8192: FlashAssign is 5.83x (autotuned 7.21x) faster than std_fp16
+B=1 N=1048576 K=8192: FlashAssign is 4.82x (autotuned 5.95x) faster than compile_default
+B=1 N=1048576 K=8192: FlashAssign is 4.43x (autotuned 5.47x) faster than compile_max_nocg
+B=1 N=1048576 K=8192: FlashAssign is 4.44x (autotuned 5.49x) faster than compile_max
+B=1 N=1048576 K=8192: FlashAssign is 11.92x (autotuned 14.73x) faster than compile_fp32_max_nocg
+B=1 N=1048576 K=8192: FlashAssign is 1.76x (autotuned 2.18x) faster than compile_unfused_nocg
