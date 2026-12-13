@@ -6,6 +6,8 @@
 
 **Criterion (claim card).** On an H200 or comparable Hopper GPU, with a reasonable standard baseline (PyTorch/cuBLAS matmul + argmin), the claim is falsified if the speedup at the headline shape is well below ~10x, or if the assignments are not exact.
 
+**Baseline choice.** A speedup is only as meaningful as the baseline it is measured against, so I did not stop at one baseline. I first reproduced the authors' own baseline (121.7 ms against the paper's 122.5 ms) to confirm my setup matches theirs. Then I measured progressively stronger standard baselines, ending with the strongest one I could build from plain PyTorch. The verdict rests on that strongest baseline, and I checked FlashAssign's assignments for exactness against fp64.
+
 ## Result at the headline shape
 
 Two runs on two separate 1× H200 VMs, both on the paper stack. Run 1 (`bench_assign.py`) times eager baselines; run 2 (`bench_compile.py`) times `torch.compile` baselines and re-times FlashAssign and the eager `baddbmm` baseline in the same process. Common setup: 1× NVIDIA H200, paper stack (torch 2.7.1+cu128, triton 3.3.1, CUDA 12.8), fp16 inputs, TF32 off. 7 runs (seeds 0–4, plus the headline shape inside the two paper-shape runs); medians, range in brackets.
