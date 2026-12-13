@@ -25,13 +25,13 @@ Run 4 for the Flash-KMeans job (arXiv 2603.09229): memory, full exactness, 5 see
    lscpu | head -20 > results/lscpu.txt; uname -a > results/uname.txt
    ```
    The torch/triton assertion must pass; if it fails, show me the output, delete the VM and stop.
-   Save the script below as `falsify/bench_full.py` EXACTLY as given and print `sha256sum falsify/bench_full.py`. Expected: bfc32c8782203e0e5970fd03e465153e47ea5f976984f5a39b14c732c1609f67. If it differs, stop and tell me.
+   Save the script below as `falsify/bench_full.py` EXACTLY as given and print `sha256sum falsify/bench_full.py`. Expected: 522d580d00982d749d7febb02547997821c6622aadb1195df0814fd8f64edd4a. If it differs, stop and tell me.
 
 3. Smoke test (fail fast, stack A; covers a B=1 and a B=32 shape and FAISS):
    ```
    python falsify/bench_full.py --shapes "1,65536,1024;32,8192,1024" --seeds 0,1 --reps 3 --warmup 2 --faiss --out results/smoke > logs/smoke.log 2>&1; echo "EXIT $?" | tee -a logs/smoke.log; tail -30 logs/smoke.log
    ```
-   If the EXIT code is not 0 or there is no SUMMARY, show me the full log, delete the VM and stop. Lines starting "ERROR_ROW" in the smoke are allowed only for faiss_flat_l2; any other ERROR_ROW: show me the log, delete the VM and stop.
+   If the EXIT code is not 0 or there is no SUMMARY, show me the full log, delete the VM and stop. Lines starting "ERROR_ROW" in the smoke are allowed only for faiss_flat_l2 (a "faiss arm unavailable" line is also allowed: FAISS is optional); any other ERROR_ROW: show me the log, delete the VM and stop.
 
 4. Main run, stack A (all six paper shapes, seeds 0-4, all methods, FAISS), with GPU monitoring:
    ```
@@ -299,24 +299,31 @@ for shape in args.shapes.split(";"):
             else:
                 methods[name] = (lambda f=f: f(x, c, c_sq))
         if faiss is not None and B == 1:
-            res_f = faiss.StandardGpuResources()
-            # run FAISS on torch's current stream so the CUDA-event timing covers its kernels
-            res_f.setDefaultStream(torch.cuda.current_device(), torch.cuda.current_stream().cuda_stream)
-            index = faiss.GpuIndexFlatL2(res_f, D)
-            index.add(c[0].float().cpu().numpy())
-            xf = x[0].float().contiguous()
-            Dbuf = torch.empty((N, 1), device=dev, dtype=torch.float32)
-            Ibuf = torch.empty((N, 1), device=dev, dtype=torch.int64)
-
-            def faiss_call():
-                # GPU-resident query and output (no host copies), via the torch interop of faiss.contrib
-                index.search(xf, 1, D=Dbuf, I=Ibuf)
-                return Ibuf[:, 0]
-            try:
+            try:  # any FAISS problem drops only the FAISS arm
                 import faiss.contrib.torch_utils  # noqa: F401  (enables torch tensors in index.search)
+                res_f = faiss.StandardGpuResources()
+                try:  # run FAISS on torch's current stream if this FAISS build accepts it
+                    res_f.setDefaultStream(torch.cuda.current_device(), faiss.cast_integer_to_cudastream_t(
+                        torch.cuda.current_stream().cuda_stream))
+                    env_stream = "torch current stream"
+                except Exception as e:  # noqa: BLE001
+                    env_stream = f"FAISS default stream ({e!r:.120})"
+                print("faiss stream:", env_stream, flush=True)
+                index = faiss.GpuIndexFlatL2(res_f, D)
+                index.add(c[0].float().cpu().numpy())
+                xf = x[0].float().contiguous()
+                Dbuf = torch.empty((N, 1), device=dev, dtype=torch.float32)
+                Ibuf = torch.empty((N, 1), device=dev, dtype=torch.int64)
+
+                def faiss_call():
+                    # GPU-resident query and output (no host copies). The device-wide synchronize makes the CUDA-event
+                    # timing cover FAISS's kernels whichever stream they ran on.
+                    index.search(xf, 1, D=Dbuf, I=Ibuf)
+                    torch.cuda.synchronize()
+                    return Ibuf[:, 0]
                 methods["faiss_flat_l2"] = faiss_call
             except Exception as e:  # noqa: BLE001
-                print("faiss torch interop unavailable:", repr(e), flush=True)
+                print("faiss arm unavailable:", repr(e), flush=True)
         if args.methods:
             keep = set(args.methods.split(","))
             methods = {k: v for k, v in methods.items() if k in keep}

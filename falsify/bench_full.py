@@ -231,24 +231,31 @@ for shape in args.shapes.split(";"):
             else:
                 methods[name] = (lambda f=f: f(x, c, c_sq))
         if faiss is not None and B == 1:
-            res_f = faiss.StandardGpuResources()
-            # run FAISS on torch's current stream so the CUDA-event timing covers its kernels
-            res_f.setDefaultStream(torch.cuda.current_device(), torch.cuda.current_stream().cuda_stream)
-            index = faiss.GpuIndexFlatL2(res_f, D)
-            index.add(c[0].float().cpu().numpy())
-            xf = x[0].float().contiguous()
-            Dbuf = torch.empty((N, 1), device=dev, dtype=torch.float32)
-            Ibuf = torch.empty((N, 1), device=dev, dtype=torch.int64)
-
-            def faiss_call():
-                # GPU-resident query and output (no host copies), via the torch interop of faiss.contrib
-                index.search(xf, 1, D=Dbuf, I=Ibuf)
-                return Ibuf[:, 0]
-            try:
+            try:  # any FAISS problem drops only the FAISS arm
                 import faiss.contrib.torch_utils  # noqa: F401  (enables torch tensors in index.search)
+                res_f = faiss.StandardGpuResources()
+                try:  # run FAISS on torch's current stream if this FAISS build accepts it
+                    res_f.setDefaultStream(torch.cuda.current_device(), faiss.cast_integer_to_cudastream_t(
+                        torch.cuda.current_stream().cuda_stream))
+                    env_stream = "torch current stream"
+                except Exception as e:  # noqa: BLE001
+                    env_stream = f"FAISS default stream ({e!r:.120})"
+                print("faiss stream:", env_stream, flush=True)
+                index = faiss.GpuIndexFlatL2(res_f, D)
+                index.add(c[0].float().cpu().numpy())
+                xf = x[0].float().contiguous()
+                Dbuf = torch.empty((N, 1), device=dev, dtype=torch.float32)
+                Ibuf = torch.empty((N, 1), device=dev, dtype=torch.int64)
+
+                def faiss_call():
+                    # GPU-resident query and output (no host copies). The device-wide synchronize makes the CUDA-event
+                    # timing cover FAISS's kernels whichever stream they ran on.
+                    index.search(xf, 1, D=Dbuf, I=Ibuf)
+                    torch.cuda.synchronize()
+                    return Ibuf[:, 0]
                 methods["faiss_flat_l2"] = faiss_call
             except Exception as e:  # noqa: BLE001
-                print("faiss torch interop unavailable:", repr(e), flush=True)
+                print("faiss arm unavailable:", repr(e), flush=True)
         if args.methods:
             keep = set(args.methods.split(","))
             methods = {k: v for k, v in methods.items() if k in keep}
