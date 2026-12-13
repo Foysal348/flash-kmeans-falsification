@@ -1,0 +1,17 @@
+GPU: NVIDIA H200 | torch 2.7.1+cu128 | CUDA 12.8 | python 3.12.3
+triton 3.3.1
+
+== B=1 N=65536 K=1024 d=128 | free GPU memory 149.4 GB
+flash            median     0.131 ms  (min 0.122, max 0.153) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+flash_autotune   median     0.124 ms  (min 0.121, max 0.138) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+authors_ref      median     0.958 ms  (min 0.957, max 0.976) | exact match 99.800%, strict violations 40/20000, violations at 2e-2 tol 0/20000
+authors_fallback median     0.548 ms  (min 0.540, max 0.577) | exact match 99.315%, strict violations 136/20000, violations at 2e-2 tol 0/20000
+std_fp16         median     0.322 ms  (min 0.319, max 0.335) | exact match 99.815%, strict violations 37/20000, violations at 2e-2 tol 0/20000
+std_fp32acc      median     0.801 ms  (min 0.800, max 0.806) | exact match 99.995%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+std_chunk        median     0.333 ms  (min 0.331, max 0.341) | exact match 99.815%, strict violations 37/20000, violations at 2e-2 tol 0/20000
+wrote results/smoke.csv (7 rows so far)
+B=1 N=65536 K=1024: FlashAssign is 7.31x (autotuned 7.73x) faster than authors_ref
+B=1 N=65536 K=1024: FlashAssign is 4.19x (autotuned 4.42x) faster than authors_fallback
+B=1 N=65536 K=1024: FlashAssign is 2.46x (autotuned 2.60x) faster than std_fp16
+B=1 N=65536 K=1024: FlashAssign is 6.12x (autotuned 6.46x) faster than std_fp32acc
+B=1 N=65536 K=1024: FlashAssign is 2.54x (autotuned 2.69x) faster than std_chunk

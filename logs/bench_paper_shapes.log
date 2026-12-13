@@ -1,0 +1,92 @@
+GPU: NVIDIA H200 | torch 2.7.1+cu128 | CUDA 12.8 | python 3.12.3
+triton 3.3.1
+
+== B=1 N=1048576 K=1024 d=128 | free GPU memory 148.1 GB
+flash            median     0.907 ms  (min 0.900, max 0.925) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+flash_autotune   median     0.836 ms  (min 0.826, max 0.847) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+authors_ref      median    14.345 ms  (min 14.327, max 14.393) | exact match 99.840%, strict violations 32/20000, violations at 2e-2 tol 0/20000
+authors_fallback median     7.568 ms  (min 7.558, max 7.595) | exact match 99.310%, strict violations 138/20000, violations at 2e-2 tol 0/20000
+std_fp16         median     4.639 ms  (min 4.630, max 4.653) | exact match 99.835%, strict violations 33/20000, violations at 2e-2 tol 0/20000
+std_fp32acc      median    12.121 ms  (min 12.113, max 12.136) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+std_chunk        median     4.673 ms  (min 4.662, max 4.686) | exact match 99.835%, strict violations 33/20000, violations at 2e-2 tol 0/20000
+wrote results/bench_paper_shapes.csv (7 rows so far)
+
+== B=1 N=1048576 K=4096 d=128 | free GPU memory 147.5 GB
+flash            median     3.800 ms  (min 3.791, max 3.827) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+flash_autotune   median     3.012 ms  (min 2.986, max 3.078) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+authors_ref      median    58.493 ms  (min 58.440, max 58.843) | exact match 99.760%, strict violations 48/20000, violations at 2e-2 tol 0/20000
+authors_fallback median    29.263 ms  (min 29.236, max 29.385) | exact match 99.195%, strict violations 161/20000, violations at 2e-2 tol 0/20000
+std_fp16         median    17.575 ms  (min 17.558, max 17.634) | exact match 99.760%, strict violations 48/20000, violations at 2e-2 tol 0/20000
+std_fp32acc      median    45.870 ms  (min 45.839, max 45.905) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+std_chunk        median    17.218 ms  (min 17.202, max 17.275) | exact match 99.760%, strict violations 48/20000, violations at 2e-2 tol 0/20000
+wrote results/bench_paper_shapes.csv (14 rows so far)
+
+== B=1 N=1048576 K=8192 d=128 | free GPU memory 147.1 GB
+flash            median     7.476 ms  (min 7.461, max 7.503) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+flash_autotune   median     6.147 ms  (min 6.086, max 6.290) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+authors_ref      median   121.667 ms  (min 121.587, max 121.824) | exact match 99.750%, strict violations 50/20000, violations at 2e-2 tol 0/20000
+authors_fallback median    67.195 ms  (min 67.173, max 67.451) | exact match 99.110%, strict violations 178/20000, violations at 2e-2 tol 0/20000
+std_fp16         median    43.937 ms  (min 43.899, max 44.026) | exact match 99.745%, strict violations 51/20000, violations at 2e-2 tol 0/20000
+std_fp32acc      median    99.215 ms  (min 99.187, max 99.286) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+std_chunk        median    43.342 ms  (min 43.323, max 43.426) | exact match 99.745%, strict violations 51/20000, violations at 2e-2 tol 0/20000
+wrote results/bench_paper_shapes.csv (21 rows so far)
+
+== B=1 N=524288 K=8192 d=128 | free GPU memory 147.3 GB
+flash            median     3.817 ms  (min 3.808, max 4.564) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+flash_autotune   median     3.012 ms  (min 2.958, max 3.090) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+authors_ref      median    60.838 ms  (min 60.815, max 60.927) | exact match 99.735%, strict violations 53/20000, violations at 2e-2 tol 0/20000
+authors_fallback median    33.502 ms  (min 33.487, max 33.597) | exact match 99.185%, strict violations 163/20000, violations at 2e-2 tol 0/20000
+std_fp16         median    21.665 ms  (min 21.654, max 21.698) | exact match 99.740%, strict violations 52/20000, violations at 2e-2 tol 0/20000
+std_fp32acc      median    49.633 ms  (min 49.623, max 49.736) | exact match 100.000%, strict violations 0/20000, violations at 2e-2 tol 0/20000
+std_chunk        median    21.698 ms  (min 21.682, max 21.747) | exact match 99.740%, strict violations 52/20000, violations at 2e-2 tol 0/20000
+wrote results/bench_paper_shapes.csv (28 rows so far)
+
+== B=32 N=65536 K=1024 d=128 | free GPU memory 144.9 GB
+flash            median     1.743 ms  (min 1.728, max 1.758) | exact match 100.000%, strict violations 0/64000, violations at 2e-2 tol 0/64000
+flash_autotune   median     1.630 ms  (min 1.573, max 1.649) | exact match 100.000%, strict violations 0/64000, violations at 2e-2 tol 0/64000
+authors_ref      median    28.881 ms  (min 28.864, max 29.065) | exact match 99.775%, strict violations 144/64000, violations at 2e-2 tol 0/64000
+authors_fallback median    16.434 ms  (min 16.419, max 16.542) | exact match 99.400%, strict violations 384/64000, violations at 2e-2 tol 0/64000
+std_fp16         median    10.340 ms  (min 10.331, max 10.370) | exact match 99.769%, strict violations 148/64000, violations at 2e-2 tol 0/64000
+std_fp32acc      median    24.238 ms  (min 24.221, max 24.272) | exact match 100.000%, strict violations 0/64000, violations at 2e-2 tol 0/64000
+std_chunk        median    10.363 ms  (min 10.347, max 10.417) | exact match 99.769%, strict violations 148/64000, violations at 2e-2 tol 0/64000
+wrote results/bench_paper_shapes.csv (35 rows so far)
+
+== B=32 N=65536 K=4096 d=128 | free GPU memory 145.6 GB
+flash            median     7.518 ms  (min 7.496, max 7.564) | exact match 100.000%, strict violations 0/64000, violations at 2e-2 tol 0/64000
+flash_autotune   median     6.002 ms  (min 5.790, max 6.043) | exact match 100.000%, strict violations 0/64000, violations at 2e-2 tol 0/64000
+authors_ref      median   119.878 ms  (min 119.840, max 120.235) | exact match 99.737%, strict violations 168/64000, violations at 2e-2 tol 0/64000
+authors_fallback median    62.292 ms  (min 62.261, max 62.674) | exact match 99.192%, strict violations 517/64000, violations at 2e-2 tol 0/64000
+std_fp16         median    38.158 ms  (min 38.140, max 38.295) | exact match 99.730%, strict violations 173/64000, violations at 2e-2 tol 0/64000
+std_fp32acc      median    91.898 ms  (min 91.829, max 92.564) | exact match 100.000%, strict violations 0/64000, violations at 2e-2 tol 0/64000
+std_chunk        median    38.194 ms  (min 38.166, max 38.439) | exact match 99.730%, strict violations 173/64000, violations at 2e-2 tol 0/64000
+wrote results/bench_paper_shapes.csv (42 rows so far)
+B=1 N=1048576 K=1024: FlashAssign is 15.81x (autotuned 17.17x) faster than authors_ref
+B=1 N=1048576 K=1024: FlashAssign is 8.34x (autotuned 9.06x) faster than authors_fallback
+B=1 N=1048576 K=1024: FlashAssign is 5.11x (autotuned 5.55x) faster than std_fp16
+B=1 N=1048576 K=1024: FlashAssign is 13.36x (autotuned 14.51x) faster than std_fp32acc
+B=1 N=1048576 K=1024: FlashAssign is 5.15x (autotuned 5.59x) faster than std_chunk
+B=1 N=1048576 K=4096: FlashAssign is 15.39x (autotuned 19.42x) faster than authors_ref
+B=1 N=1048576 K=4096: FlashAssign is 7.70x (autotuned 9.72x) faster than authors_fallback
+B=1 N=1048576 K=4096: FlashAssign is 4.63x (autotuned 5.84x) faster than std_fp16
+B=1 N=1048576 K=4096: FlashAssign is 12.07x (autotuned 15.23x) faster than std_fp32acc
+B=1 N=1048576 K=4096: FlashAssign is 4.53x (autotuned 5.72x) faster than std_chunk
+B=1 N=1048576 K=8192: FlashAssign is 16.27x (autotuned 19.79x) faster than authors_ref
+B=1 N=1048576 K=8192: FlashAssign is 8.99x (autotuned 10.93x) faster than authors_fallback
+B=1 N=1048576 K=8192: FlashAssign is 5.88x (autotuned 7.15x) faster than std_fp16
+B=1 N=1048576 K=8192: FlashAssign is 13.27x (autotuned 16.14x) faster than std_fp32acc
+B=1 N=1048576 K=8192: FlashAssign is 5.80x (autotuned 7.05x) faster than std_chunk
+B=1 N=524288 K=8192: FlashAssign is 15.94x (autotuned 20.20x) faster than authors_ref
+B=1 N=524288 K=8192: FlashAssign is 8.78x (autotuned 11.12x) faster than authors_fallback
+B=1 N=524288 K=8192: FlashAssign is 5.68x (autotuned 7.19x) faster than std_fp16
+B=1 N=524288 K=8192: FlashAssign is 13.00x (autotuned 16.48x) faster than std_fp32acc
+B=1 N=524288 K=8192: FlashAssign is 5.68x (autotuned 7.20x) faster than std_chunk
+B=32 N=65536 K=1024: FlashAssign is 16.57x (autotuned 17.72x) faster than authors_ref
+B=32 N=65536 K=1024: FlashAssign is 9.43x (autotuned 10.08x) faster than authors_fallback
+B=32 N=65536 K=1024: FlashAssign is 5.93x (autotuned 6.34x) faster than std_fp16
+B=32 N=65536 K=1024: FlashAssign is 13.90x (autotuned 14.87x) faster than std_fp32acc
+B=32 N=65536 K=1024: FlashAssign is 5.94x (autotuned 6.36x) faster than std_chunk
+B=32 N=65536 K=4096: FlashAssign is 15.94x (autotuned 19.97x) faster than authors_ref
+B=32 N=65536 K=4096: FlashAssign is 8.29x (autotuned 10.38x) faster than authors_fallback
+B=32 N=65536 K=4096: FlashAssign is 5.08x (autotuned 6.36x) faster than std_fp16
+B=32 N=65536 K=4096: FlashAssign is 12.22x (autotuned 15.31x) faster than std_fp32acc
+B=32 N=65536 K=4096: FlashAssign is 5.08x (autotuned 6.36x) faster than std_chunk

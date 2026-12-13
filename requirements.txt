@@ -1,0 +1,5 @@
+# GPU run (H200, CUDA 12.8): paper stack
+torch==2.7.1  # --index-url https://download.pytorch.org/whl/cu128 ; brings triton 3.3.1
+# flash-kmeans @ git+https://github.com/svg-project/flash-kmeans@b2c1c83b49301dda4807990d0a90ae4bf9cdd3b0
+# summarize.py only
+pandas

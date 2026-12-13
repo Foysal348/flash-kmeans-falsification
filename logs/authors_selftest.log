@@ -1,0 +1,16 @@
+Correct: False
+Cosine Correct: False
+Avg time Triton: 2.168 ms for 32x74256 points vs 1000 centroids
+ref_ids[10, 69344]=tensor(995, device='cuda:0'), tri_ids[10, 69344]=tensor(995, device='cuda:0', dtype=torch.int32), dist[10, 69344, ref_ids[10, 69344]]=tensor(162.7122, device='cuda:0'), dist[10, 69344, tri_ids[10, 69344]]=tensor(162.7122, device='cuda:0')
+Assertion failed: Tensor-likes are not equal!
+
+Mismatched elements: 2187 / 2376192 (0.1%)
+Greatest absolute difference: 975 at index (27, 44348)
+Greatest relative difference: inf at index (10, 33340)
+Avg time Triton Cosine: 1.691 ms for 32x74256 points vs 1000 centroids
+ref_ids_cos[10, 69344]=tensor(995, device='cuda:0'), tri_ids_cos[10, 69344]=tensor(995, device='cuda:0', dtype=torch.int32), dist_cos[10, 69344, ref_ids_cos[10, 69344]]=tensor(32.0518, device='cuda:0'), dist_cos[10, 69344, tri_ids_cos[10, 69344]]=tensor(32.0518, device='cuda:0')
+Assertion failed: Tensor-likes are not equal!
+
+Mismatched elements: 1 / 2376192 (0.0%)
+Greatest absolute difference: 644 at index (8, 54426)
+Greatest relative difference: 33.894737243652344 at index (8, 54426)
