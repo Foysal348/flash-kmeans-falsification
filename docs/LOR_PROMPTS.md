@@ -83,8 +83,7 @@ Methods timed (same inputs, same synchronized protocol):
   std_chunk    std_fp16 processed in N-chunks of 262144 rows (bounded memory; still materializes each chunk)
 
   flash_autotune   FlashAssign with the repo's own Triton autotune (use_heuristic=False); paper-favourable arm
-  authors_fallback assignment part of the authors' torch fallback (einsum + elementwise + argmin), the baseline
-                   used by AnantPoddar1004/flash-kmeans-fig4-repro
+  authors_fallback assignment part of the authors' torch fallback (einsum + elementwise + argmin)
 
 Correctness: EVERY method's assignment is compared with an exact fp64 argmin on the same random subset of rows:
 exact-match %, strict violations (chosen centroid farther than the true nearest by >1e-6 relative) and
@@ -126,8 +125,7 @@ except Exception:
 
 
 def authors_fallback(x, c, x_sq16):
-    # Assignment part of the authors' torch fallback (benchmark_flash_kmeans.py::_euclid_iter_torch),
-    # as used by AnantPoddar1004/flash-kmeans-fig4-repro (67.4 ms on H200 at the headline shape).
+    # Assignment part of the authors' torch fallback (benchmark_flash_kmeans.py::_euclid_iter_torch).
     cent_sq = (c ** 2).sum(-1)
     cross = torch.einsum("bnd,bkd->bnk", x, c)
     dist = (x_sq16[:, :, None] + cent_sq[:, None, :] - 2.0 * cross).clamp_min_(0.0)
