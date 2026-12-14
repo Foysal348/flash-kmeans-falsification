@@ -1,0 +1,13 @@
+{
+  "claim_id": "2603.09229/figure-4-left",
+  "reported": 21.2,
+  "measured": 7.08,
+  "metric": "FlashAssign (autotuned) speed-up over eager std_fp16 baseline (baddbmm + argmin), ratio of medians over 5 seeds, B=1 N=1048576 K=8192 d=128",
+  "tolerance": "falsified if measured < 10 (claim card)",
+  "verdict": "falsified",
+  "other": {"cuda13_stack_speedup": 7.96, "fp32_eager_speedup": 16.09, "flashassign_exactness_violations_tol2e-2": 0, "flashassign_peak_extra_gib": 0.0},
+  "entrypoint": "falsify/bench_full.py",
+  "raw_results": "results/run4/",
+  "hardware": "1x NVIDIA H200",
+  "runtime_min": 27
+}
