@@ -127,3 +127,7 @@ python <this repo>/falsify/summarize.py results
 For run 2, replace the script with `bench_compile.py` and the output names with `compile_*` (sequence in `logs/compile/run_all.log`). For run 3: `TORCH_COMPILE_DEBUG=1 TORCH_LOGS=output_code python falsify/inspect_compile.py --out results/inspect`.
 
 The run 1 script has sha256 `c06e98a9c8e1e66fe9d1ea9c285f907e64da21b7238636444bba560bfd2cf256` (logged in `logs/run_all.log`).
+
+## Agent trace
+
+Raw Claude Code session (personal data removed): [Foysal348/neurips26-falsification-trace](https://huggingface.co/datasets/Foysal348/neurips26-falsification-trace). The GPU/CPU runs were executed on Lor Compute VMs from the prompts in `docs/` (Lor's outputs are in this repository).
