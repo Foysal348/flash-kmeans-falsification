@@ -1,5 +1,7 @@
 # GPU run (H200, CUDA 12.8): paper stack
-torch==2.7.1  # --index-url https://download.pytorch.org/whl/cu128 ; brings triton 3.3.1
+torch==2.7.1
+triton==3.3.1  # --index-url https://download.pytorch.org/whl/cu128 ; brings triton 3.3.1
 # flash-kmeans @ git+https://github.com/svg-project/flash-kmeans@b2c1c83b49301dda4807990d0a90ae4bf9cdd3b0
 # summarize.py only
-pandas
+pandas==2.2.3  # local machine where summarize.py ran
+numpy==2.5.5  # GPU VM (pip freeze, results/run4/results/pip_freeze_stackA.txt)
