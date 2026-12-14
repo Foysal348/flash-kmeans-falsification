@@ -1,0 +1,169 @@
+ENV {"gpu": "NVIDIA H200", "torch": "2.7.1+cu128", "cuda": "12.8", "python": "3.12.3", "allow_fp16_reduced_precision_reduction": true, "allow_tf32": false, "triton": "3.3.1"}
+
+== B=1 N=65536 K=1024 d=128 seed=0 | fp64 reference on all 65536 rows in 0.1s | free GPU memory 148.2 GB
+flash                  median     0.140 ms (mean 0.142, std 0.011, min 0.129, max 0.156; first call 967 ms) | peak extra   0.00 GiB | exact 100.0000% strict 0/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 44.25, 103.01 W -> 1980 MHz, 3201 MHz, 44.50, 132.16 W
+flash_autotune         median     0.128 ms (mean 0.133, std 0.014, min 0.119, max 0.153; first call 21702 ms) | peak extra   0.00 GiB | exact 100.0000% strict 0/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 44.50, 132.36 W -> 1980 MHz, 3201 MHz, 51.38, 212.78 W
+authors_ref            median     0.965 ms (mean 0.967, std 0.006, min 0.960, max 0.975; first call 126 ms) | peak extra   0.50 GiB | exact 99.7864% strict 139/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 49.00, 212.78 W -> 1980 MHz, 3201 MHz, 48.31, 216.97 W
+authors_fallback       median     0.566 ms (mean 0.560, std 0.009, min 0.547, max 0.568; first call 2 ms) | peak extra   0.50 GiB | exact 99.3149% strict 447/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.31, 216.97 W -> 1980 MHz, 3201 MHz, 48.31, 216.97 W
+std_fp16               median     0.326 ms (mean 0.325, std 0.003, min 0.321, max 0.328; first call 3 ms) | peak extra   0.13 GiB | exact 99.7910% strict 136/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.69, 199.03 W -> 1980 MHz, 3201 MHz, 48.69, 199.03 W
+std_fp32acc            median     0.805 ms (mean 0.806, std 0.003, min 0.803, max 0.809; first call 83 ms) | peak extra   0.28 GiB | exact 99.9985% strict 0/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.69, 199.03 W -> 1980 MHz, 3201 MHz, 48.03, 183.90 W
+std_chunk              median     0.343 ms (mean 0.341, std 0.005, min 0.335, max 0.347; first call 1 ms) | peak extra   0.13 GiB | exact 99.7910% strict 136/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.03, 183.90 W -> 1980 MHz, 3201 MHz, 48.03, 183.90 W
+compile_default        median     0.406 ms (mean 0.402, std 0.007, min 0.393, max 0.407; first call 1435 ms) | peak extra   0.13 GiB | exact 99.7910% strict 136/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.47, 184.62 W -> 1980 MHz, 3201 MHz, 48.31, 139.09 W
+AUTOTUNE baddbmm(1x65536x1024, 1x65536x128, 1x128x1024)
+  triton_bmm_12 0.0865 ms 100.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=128, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=4
+  triton_bmm_17 0.0894 ms 96.8% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_13 0.0896 ms 96.6% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_11 0.0912 ms 94.9% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_9 0.0925 ms 93.6% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_16 0.0933 ms 92.8% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_14 0.0967 ms 89.5% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_6 0.0976 ms 88.6% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=4
+  triton_bmm_10 0.0990 ms 87.4% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_8 0.1058 ms 81.8% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=128, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=5, num_warps=4
+SingleProcess AUTOTUNE benchmarking takes 1.0361 seconds and 1.7411 seconds precompiling for 20 choices
+compile_max_nocg       median     0.202 ms (mean 0.206, std 0.007, min 0.200, max 0.216; first call 4835 ms) | peak extra   0.13 GiB | exact 99.7986% strict 131/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.31, 139.09 W -> 1980 MHz, 3201 MHz, 48.16, 162.55 W
+compile_max            median     0.284 ms (mean 0.304, std 0.066, min 0.234, max 0.393; first call 803 ms) | peak extra    nan GiB | exact 99.7986% strict 131/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.16, 162.55 W -> 1980 MHz, 3201 MHz, 47.78, 135.57 W
+/opt/stackA/lib/python3.12/site-packages/torch/_inductor/compile_fx.py:236: UserWarning: TensorFloat32 tensor cores for float32 matrix multiplication available but not enabled. Consider setting `torch.set_float32_matmul_precision('high')` for better performance.
+  warnings.warn(
+E1213 20:07:25.825000 757 torch/_inductor/select_algorithm.py:2100] [1/0] Runtime error during autotuning: 
+E1213 20:07:25.825000 757 torch/_inductor/select_algorithm.py:2100] [1/0] No valid triton configs. OutOfResources: out of resource: shared memory, Required: 262144, Hardware limit: 232448. Reducing block sizes or `num_stages` may help.. 
+E1213 20:07:25.825000 757 torch/_inductor/select_algorithm.py:2100] [1/0] Ignoring this choice.
+AUTOTUNE baddbmm(1x65536x1024, 1x65536x128, 1x128x1024)
+  baddbmm 0.6700 ms 100.0% 
+  triton_bmm_49 0.8658 ms 77.4% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_51 0.8700 ms 77.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_47 0.8762 ms 76.5% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_53 0.8938 ms 75.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=8
+  triton_bmm_44 1.2594 ms 53.2% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=4
+  triton_bmm_43 1.2631 ms 53.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=4
+  triton_bmm_52 1.2908 ms 51.9% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_48 1.2927 ms 51.8% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_54 1.3031 ms 51.4% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+SingleProcess AUTOTUNE benchmarking takes 1.3986 seconds and 6.3574 seconds precompiling for 20 choices
+compile_fp32_max_nocg  median     0.813 ms (mean 0.820, std 0.013, min 0.809, max 0.839; first call 10475 ms) | peak extra   0.28 GiB | exact 99.9985% strict 0/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 47.91, 136.11 W -> 1980 MHz, 3201 MHz, 48.25, 180.74 W
+AUTOTUNE bmm(1x65536x128, 1x128x1024)
+  bmm 0.0504 ms 100.0% 
+  triton_bmm_73 0.0693 ms 72.7% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_66 0.0731 ms 68.9% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_74 0.0733 ms 68.7% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_70 0.0748 ms 67.3% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_69 0.0800 ms 62.9% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=128, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=4
+  triton_bmm_68 0.0813 ms 61.9% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_71 0.0828 ms 60.8% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_67 0.0836 ms 60.3% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_72 0.0874 ms 57.7% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=8
+SingleProcess AUTOTUNE benchmarking takes 0.9836 seconds and 1.1339 seconds precompiling for 20 choices
+compile_unfused_nocg   median     0.152 ms (mean 0.157, std 0.012, min 0.145, max 0.173; first call 3538 ms) | peak extra   0.13 GiB | exact 99.9100% strict 59/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.25, 180.74 W -> 1980 MHz, 3201 MHz, 48.31, 164.45 W
+wrote results/smoke/full.csv (12 rows so far)
+
+== B=1 N=65536 K=1024 d=128 seed=1 | fp64 reference on all 65536 rows in 0.0s | free GPU memory 145.2 GB
+flash_autotune         median     0.120 ms (mean 0.124, std 0.007, min 0.119, max 0.133; first call 0 ms) | peak extra   0.00 GiB | exact 100.0000% strict 0/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.31, 164.45 W -> 1980 MHz, 3201 MHz, 48.56, 167.38 W
+authors_ref            median     0.962 ms (mean 0.966, std 0.006, min 0.961, max 0.974; first call 5 ms) | peak extra   0.50 GiB | exact 99.7925% strict 136/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.56, 167.38 W -> 1980 MHz, 3201 MHz, 48.56, 167.38 W
+authors_fallback       median     0.558 ms (mean 0.556, std 0.006, min 0.548, max 0.561; first call 1 ms) | peak extra   0.50 GiB | exact 99.3362% strict 435/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 49.16, 170.63 W -> 1980 MHz, 3201 MHz, 49.16, 170.63 W
+std_fp16               median     0.325 ms (mean 0.324, std 0.003, min 0.320, max 0.327; first call 0 ms) | peak extra   0.13 GiB | exact 99.7940% strict 135/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 49.16, 170.63 W -> 1980 MHz, 3201 MHz, 48.44, 166.66 W
+std_fp32acc            median     0.804 ms (mean 0.805, std 0.002, min 0.803, max 0.807; first call 3 ms) | peak extra   0.28 GiB | exact 100.0000% strict 0/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.44, 166.66 W -> 1980 MHz, 3201 MHz, 48.44, 166.66 W
+std_chunk              median     0.336 ms (mean 0.337, std 0.003, min 0.333, max 0.341; first call 0 ms) | peak extra   0.13 GiB | exact 99.7940% strict 135/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.31, 168.48 W -> 1980 MHz, 3201 MHz, 48.31, 168.48 W
+compile_default        median     0.392 ms (mean 0.396, std 0.006, min 0.391, max 0.405; first call 1 ms) | peak extra   0.13 GiB | exact 99.7940% strict 135/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.31, 168.48 W -> 1980 MHz, 3201 MHz, 48.47, 161.33 W
+compile_max_nocg       median     0.196 ms (mean 0.197, std 0.004, min 0.193, max 0.202; first call 0 ms) | peak extra   0.13 GiB | exact 99.8016% strict 130/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.47, 161.33 W -> 1980 MHz, 3201 MHz, 48.31, 162.79 W
+compile_max            median     0.223 ms (mean 0.223, std 0.003, min 0.220, max 0.227; first call 1 ms) | peak extra    nan GiB | exact 99.8016% strict 130/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.19, 154.27 W -> 1980 MHz, 3201 MHz, 48.12, 154.27 W
+compile_fp32_max_nocg  median     0.799 ms (mean 0.806, std 0.010, min 0.798, max 0.820; first call 3 ms) | peak extra   0.28 GiB | exact 100.0000% strict 0/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.16, 153.91 W -> 1980 MHz, 3201 MHz, 48.16, 153.91 W
+compile_unfused_nocg   median     0.155 ms (mean 0.153, std 0.003, min 0.149, max 0.155; first call 0 ms) | peak extra   0.13 GiB | exact 99.8993% strict 66/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.88, 154.58 W -> 1980 MHz, 3201 MHz, 48.88, 154.58 W
+flash                  median     0.124 ms (mean 0.125, std 0.003, min 0.122, max 0.130; first call 0 ms) | peak extra   0.00 GiB | exact 100.0000% strict 0/65536 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.88, 154.58 W -> 1980 MHz, 3201 MHz, 48.19, 151.27 W
+wrote results/smoke/full.csv (24 rows so far)
+
+== B=32 N=8192 K=1024 d=128 seed=0 | fp64 reference on all 262144 rows in 0.0s | free GPU memory 146.3 GB
+flash                  median     0.299 ms (mean 0.304, std 0.010, min 0.295, max 0.318; first call 484 ms) | peak extra   0.00 GiB | exact 100.0000% strict 0/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.19, 151.27 W -> 1980 MHz, 3201 MHz, 47.97, 145.66 W
+flash_autotune         median     0.297 ms (mean 0.301, std 0.014, min 0.285, max 0.320; first call 22605 ms) | peak extra   0.00 GiB | exact 100.0000% strict 0/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 47.94, 145.66 W -> 1980 MHz, 3201 MHz, 53.59, 208.46 W
+authors_ref            median     3.512 ms (mean 3.517, std 0.008, min 3.512, max 3.528; first call 6 ms) | peak extra   3.00 GiB | exact 99.7910% strict 545/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 58.28, 240.71 W -> 1980 MHz, 3201 MHz, 51.78, 250.11 W
+authors_fallback       median     2.134 ms (mean 2.231, std 0.152, min 2.114, max 2.446; first call 3 ms) | peak extra   2.00 GiB | exact 99.3355% strict 1738/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 51.78, 250.11 W -> 1980 MHz, 3201 MHz, 51.00, 256.28 W
+std_fp16               median     1.306 ms (mean 1.304, std 0.005, min 1.297, max 1.309; first call 2 ms) | peak extra   0.50 GiB | exact 99.7849% strict 561/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 50.22, 209.26 W -> 1980 MHz, 3201 MHz, 50.47, 214.13 W
+std_fp32acc            median     3.055 ms (mean 3.055, std 0.002, min 3.054, max 3.058; first call 28 ms) | peak extra   1.14 GiB | exact 100.0000% strict 0/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 49.97, 212.80 W -> 1980 MHz, 3201 MHz, 50.12, 164.92 W
+std_chunk              median     1.313 ms (mean 1.315, std 0.004, min 1.312, max 1.321; first call 2 ms) | peak extra   0.50 GiB | exact 99.7849% strict 561/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 50.03, 159.08 W -> 1980 MHz, 3201 MHz, 49.81, 154.60 W
+compile_default        median     1.498 ms (mean 1.499, std 0.005, min 1.494, max 1.505; first call 288 ms) | peak extra   0.50 GiB | exact 99.7849% strict 561/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 49.91, 154.82 W -> 1980 MHz, 3201 MHz, 49.62, 151.12 W
+AUTOTUNE baddbmm(32x8192x1024, 32x8192x128, 32x128x1024)
+  triton_bmm_88 0.3286 ms 100.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=128, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=4
+  triton_bmm_85 0.3311 ms 99.3% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_93 0.3360 ms 97.8% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_89 0.3441 ms 95.5% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_87 0.3452 ms 95.2% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_92 0.3544 ms 92.7% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_82 0.3693 ms 89.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=4
+  triton_bmm_90 0.3746 ms 87.7% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_86 0.3806 ms 86.4% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_91 0.3900 ms 84.3% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=8
+SingleProcess AUTOTUNE benchmarking takes 1.0059 seconds and 1.4459 seconds precompiling for 20 choices
+compile_max_nocg       median     0.585 ms (mean 0.586, std 0.004, min 0.582, max 0.592; first call 4657 ms) | peak extra   0.50 GiB | exact 99.7978% strict 527/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 51.06, 156.53 W -> 1980 MHz, 3201 MHz, 49.69, 200.16 W
+compile_max            median     0.659 ms (mean 0.703, std 0.079, min 0.637, max 0.815; first call 547 ms) | peak extra    nan GiB | exact 99.7978% strict 527/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 50.22, 200.16 W -> 1980 MHz, 3201 MHz, 49.28, 151.70 W
+E1213 20:08:13.665000 757 torch/_inductor/select_algorithm.py:2100] [1/0] Runtime error during autotuning: 
+E1213 20:08:13.665000 757 torch/_inductor/select_algorithm.py:2100] [1/0] No valid triton configs. OutOfResources: out of resource: shared memory, Required: 262144, Hardware limit: 232448. Reducing block sizes or `num_stages` may help.. 
+E1213 20:08:13.665000 757 torch/_inductor/select_algorithm.py:2100] [1/0] Ignoring this choice.
+AUTOTUNE baddbmm(32x8192x1024, 32x8192x128, 32x128x1024)
+  baddbmm 2.5800 ms 100.0% 
+  triton_bmm_125 3.4243 ms 75.3% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_129 3.4548 ms 74.7% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=8
+  triton_bmm_127 3.5375 ms 72.9% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_123 3.5415 ms 72.8% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_120 5.0047 ms 51.6% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=4
+  triton_bmm_119 5.0633 ms 51.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=16, BLOCK_M=64, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=4
+  triton_bmm_128 5.0953 ms 50.6% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_130 5.1058 ms 50.5% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_124 5.1141 ms 50.4% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+SingleProcess AUTOTUNE benchmarking takes 2.9125 seconds and 6.7148 seconds precompiling for 20 choices
+compile_fp32_max_nocg  median     2.951 ms (mean 2.949, std 0.006, min 2.941, max 2.957; first call 12265 ms) | peak extra   1.14 GiB | exact 100.0000% strict 0/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 49.28, 151.70 W -> 1980 MHz, 3201 MHz, 48.75, 196.67 W
+AUTOTUNE bmm(32x8192x128, 32x128x1024)
+  bmm 0.1691 ms 100.0% 
+  triton_bmm_149 0.2558 ms 66.1% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_142 0.2737 ms 61.8% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_146 0.2793 ms 60.6% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_150 0.2825 ms 59.9% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_145 0.2981 ms 56.7% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=128, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=4
+  triton_bmm_144 0.3027 ms 55.9% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=64, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=3, num_warps=4
+  triton_bmm_147 0.3129 ms 54.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=64, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_143 0.3251 ms 52.0% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=64, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=4, num_warps=8
+  triton_bmm_148 0.3338 ms 50.7% ACC_TYPE='tl.float32', ALLOW_TF32=False, BLOCK_K=32, BLOCK_M=128, BLOCK_N=128, EVEN_K=True, GROUP_M=8, num_stages=2, num_warps=8
+SingleProcess AUTOTUNE benchmarking takes 0.8418 seconds and 1.1410 seconds precompiling for 20 choices
+compile_unfused_nocg   median     0.481 ms (mean 0.492, std 0.016, min 0.480, max 0.514; first call 4789 ms) | peak extra   0.50 GiB | exact 99.8985% strict 264/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 50.78, 221.63 W -> 1980 MHz, 3201 MHz, 48.03, 187.85 W
+wrote results/smoke/full.csv (36 rows so far)
+
+== B=32 N=8192 K=1024 d=128 seed=1 | fp64 reference on all 262144 rows in 0.0s | free GPU memory 145.2 GB
+flash_autotune         median     0.276 ms (mean 0.277, std 0.003, min 0.275, max 0.281; first call 0 ms) | peak extra   0.00 GiB | exact 99.9996% strict 0/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 50.28, 195.24 W -> 1980 MHz, 3201 MHz, 50.28, 195.24 W
+authors_ref            median     3.509 ms (mean 3.509, std 0.011, min 3.495, max 3.523; first call 49 ms) | peak extra   3.00 GiB | exact 99.7910% strict 542/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.44, 191.90 W -> 1980 MHz, 3201 MHz, 47.78, 186.97 W
+authors_fallback       median     2.084 ms (mean 2.085, std 0.003, min 2.081, max 2.088; first call 2 ms) | peak extra   2.00 GiB | exact 99.3240% strict 1766/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 47.94, 173.56 W -> 1980 MHz, 3201 MHz, 47.69, 178.74 W
+std_fp16               median     1.296 ms (mean 1.296, std 0.001, min 1.295, max 1.298; first call 1 ms) | peak extra   0.50 GiB | exact 99.7841% strict 560/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 47.69, 178.74 W -> 1980 MHz, 3201 MHz, 47.91, 171.67 W
+std_fp32acc            median     3.057 ms (mean 3.057, std 0.003, min 3.053, max 3.061; first call 4 ms) | peak extra   1.14 GiB | exact 100.0000% strict 0/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 47.91, 171.67 W -> 1980 MHz, 3201 MHz, 47.88, 179.39 W
+std_chunk              median     1.309 ms (mean 1.312, std 0.003, min 1.309, max 1.316; first call 2 ms) | peak extra   0.50 GiB | exact 99.7841% strict 560/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 47.88, 179.39 W -> 1980 MHz, 3201 MHz, 47.88, 179.39 W
+compile_default        median     1.496 ms (mean 1.496, std 0.002, min 1.493, max 1.498; first call 2 ms) | peak extra   0.50 GiB | exact 99.7841% strict 560/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.19, 184.51 W -> 1980 MHz, 3201 MHz, 48.19, 184.51 W
+compile_max_nocg       median     0.580 ms (mean 0.583, std 0.005, min 0.579, max 0.590; first call 1 ms) | peak extra   0.50 GiB | exact 99.7986% strict 522/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 47.94, 175.07 W -> 1980 MHz, 3201 MHz, 47.94, 175.07 W
+compile_max            median     0.627 ms (mean 0.628, std 0.007, min 0.619, max 0.637; first call 1 ms) | peak extra    nan GiB | exact 99.7986% strict 522/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 47.94, 175.07 W -> 1980 MHz, 3201 MHz, 48.69, 174.68 W
+compile_fp32_max_nocg  median     2.947 ms (mean 2.948, std 0.003, min 2.944, max 2.952; first call 4 ms) | peak extra   1.14 GiB | exact 100.0000% strict 0/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.69, 174.68 W -> 1980 MHz, 3201 MHz, 47.88, 182.98 W
+compile_unfused_nocg   median     0.476 ms (mean 0.475, std 0.005, min 0.468, max 0.481; first call 1 ms) | peak extra   0.50 GiB | exact 99.8962% strict 267/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 47.88, 182.98 W -> 1980 MHz, 3201 MHz, 47.88, 182.98 W
+flash                  median     0.300 ms (mean 0.299, std 0.003, min 0.295, max 0.302; first call 1 ms) | peak extra   0.00 GiB | exact 99.9996% strict 0/262144 tol2e-2 0 ties 0 | gpu 1980 MHz, 3201 MHz, 48.31, 186.69 W -> 1980 MHz, 3201 MHz, 48.31, 186.69 W
+wrote results/smoke/full.csv (48 rows so far)
+
+SUMMARY (median over seeds of per-seed median ms; [min-max over seeds]; n; median of per-seed FlashAssign speed-up heuristic / autotune; RATIO OF MEDIANS heuristic / autotune; max peak extra GiB; min exact %; max strict violations; max tol2e-2 violations; max exact ties)
+B=1 N=65536 K=1024 flash                      0.132 ms [0.124-0.140] n=2 |   1.00x /   1.07x (n=2/2) | ratio   1.00x /   1.07x |   0.00 GiB | 100.0000% strict 0 tol2e-2 0 ties 0
+B=1 N=65536 K=1024 flash_autotune             0.124 ms [0.120-0.128] n=2 |   0.94x /   1.00x (n=2/2) | ratio   0.94x /   1.00x |   0.00 GiB | 100.0000% strict 0 tol2e-2 0 ties 0
+B=1 N=65536 K=1024 authors_ref                0.964 ms [0.962-0.965] n=2 |   7.31x /   7.79x (n=2/2) | ratio   7.28x /   7.78x |   0.50 GiB | 99.7864% strict 139 tol2e-2 0 ties 0
+B=1 N=65536 K=1024 authors_fallback           0.562 ms [0.558-0.566] n=2 |   4.26x /   4.54x (n=2/2) | ratio   4.25x /   4.54x |   0.50 GiB | 99.3149% strict 447 tol2e-2 0 ties 0
+B=1 N=65536 K=1024 std_fp16                   0.325 ms [0.325-0.326] n=2 |   2.47x /   2.63x (n=2/2) | ratio   2.46x /   2.63x |   0.13 GiB | 99.7910% strict 136 tol2e-2 0 ties 0
+B=1 N=65536 K=1024 std_fp32acc                0.805 ms [0.804-0.805] n=2 |   6.11x /   6.50x (n=2/2) | ratio   6.08x /   6.50x |   0.28 GiB | 99.9985% strict 0 tol2e-2 0 ties 0
+B=1 N=65536 K=1024 std_chunk                  0.339 ms [0.336-0.343] n=2 |   2.57x /   2.74x (n=2/2) | ratio   2.57x /   2.74x |   0.13 GiB | 99.7910% strict 136 tol2e-2 0 ties 0
+B=1 N=65536 K=1024 compile_default            0.399 ms [0.392-0.406] n=2 |   3.03x /   3.23x (n=2/2) | ratio   3.02x /   3.22x |   0.13 GiB | 99.7910% strict 136 tol2e-2 0 ties 0
+B=1 N=65536 K=1024 compile_max_nocg           0.199 ms [0.196-0.202] n=2 |   1.51x /   1.61x (n=2/2) | ratio   1.50x /   1.60x |   0.13 GiB | 99.7986% strict 131 tol2e-2 0 ties 0
+B=1 N=65536 K=1024 compile_max                0.254 ms [0.223-0.284] n=2 |   1.91x /   2.04x (n=2/2) | ratio   1.92x /   2.05x |    nan GiB | 99.7986% strict 131 tol2e-2 0 ties 0
+B=1 N=65536 K=1024 compile_fp32_max_nocg      0.806 ms [0.799-0.813] n=2 |   6.11x /   6.51x (n=2/2) | ratio   6.09x /   6.51x |   0.28 GiB | 99.9985% strict 0 tol2e-2 0 ties 0
+B=1 N=65536 K=1024 compile_unfused_nocg       0.153 ms [0.152-0.155] n=2 |   1.16x /   1.24x (n=2/2) | ratio   1.16x /   1.24x |   0.13 GiB | 99.8993% strict 66 tol2e-2 0 ties 0
+B=32 N=8192 K=1024 flash                      0.300 ms [0.299-0.300] n=2 |   1.00x /   1.05x (n=2/2) | ratio   1.00x /   1.05x |   0.00 GiB | 99.9996% strict 0 tol2e-2 0 ties 0
+B=32 N=8192 K=1024 flash_autotune             0.287 ms [0.276-0.297] n=2 |   0.96x /   1.00x (n=2/2) | ratio   0.96x /   1.00x |   0.00 GiB | 99.9996% strict 0 tol2e-2 0 ties 0
+B=32 N=8192 K=1024 authors_ref                3.511 ms [3.509-3.512] n=2 |  11.72x /  12.27x (n=2/2) | ratio  11.72x /  12.25x |   3.00 GiB | 99.7910% strict 545 tol2e-2 0 ties 0
+B=32 N=8192 K=1024 authors_fallback           2.109 ms [2.084-2.134] n=2 |   7.04x /   7.37x (n=2/2) | ratio   7.04x /   7.36x |   2.00 GiB | 99.3240% strict 1766 tol2e-2 0 ties 0
+B=32 N=8192 K=1024 std_fp16                   1.301 ms [1.296-1.306] n=2 |   4.34x /   4.55x (n=2/2) | ratio   4.34x /   4.54x |   0.50 GiB | 99.7841% strict 561 tol2e-2 0 ties 0
+B=32 N=8192 K=1024 std_fp32acc                3.056 ms [3.055-3.057] n=2 |  10.20x /  10.68x (n=2/2) | ratio  10.20x /  10.67x |   1.14 GiB | 100.0000% strict 0 tol2e-2 0 ties 0
+B=32 N=8192 K=1024 std_chunk                  1.311 ms [1.309-1.313] n=2 |   4.38x /   4.58x (n=2/2) | ratio   4.38x /   4.58x |   0.50 GiB | 99.7841% strict 561 tol2e-2 0 ties 0
+B=32 N=8192 K=1024 compile_default            1.497 ms [1.496-1.498] n=2 |   5.00x /   5.23x (n=2/2) | ratio   5.00x /   5.22x |   0.50 GiB | 99.7841% strict 561 tol2e-2 0 ties 0
+B=32 N=8192 K=1024 compile_max_nocg           0.582 ms [0.580-0.585] n=2 |   1.94x /   2.04x (n=2/2) | ratio   1.94x /   2.03x |   0.50 GiB | 99.7978% strict 527 tol2e-2 0 ties 0
+B=32 N=8192 K=1024 compile_max                0.643 ms [0.627-0.659] n=2 |   2.15x /   2.25x (n=2/2) | ratio   2.15x /   2.24x |    nan GiB | 99.7978% strict 527 tol2e-2 0 ties 0
+B=32 N=8192 K=1024 compile_fp32_max_nocg      2.949 ms [2.947-2.951] n=2 |   9.84x /  10.31x (n=2/2) | ratio   9.84x /  10.29x |   1.14 GiB | 100.0000% strict 0 tol2e-2 0 ties 0
+B=32 N=8192 K=1024 compile_unfused_nocg       0.478 ms [0.476-0.481] n=2 |   1.60x /   1.67x (n=2/2) | ratio   1.60x /   1.67x |   0.50 GiB | 99.8962% strict 267 tol2e-2 0 ties 0
+ERRORS: 0
+EXIT 0

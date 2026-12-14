@@ -40,6 +40,24 @@ Run 4 (`falsify/bench_full.py`) adds, at all six Figure 4 shapes and over seeds 
 5. **FAISS.** Reported if it runs, with the error if it does not; it does not decide the verdict. FAISS runs on fp32 copies (made outside the timed region) and each timed FAISS call ends with a device-wide synchronize (so the timing covers its kernels on whatever stream it uses; this adds a few microseconds), so its time is not a like-for-like fp16 comparison.
 6. **Fairness and hardware.** Every arm gets the same precomputed squared norms where it uses them. The method order is rotated per seed, and SM/memory clocks, temperature and power are logged before and after every method, so clock drift or throttling can be checked afterwards. All arms, compiled and eager, run on the same VM in the same process.
 
+## Run 4 result: FALSIFIED under the pre-registered run-4 rule
+
+1× H200, harness `bench_full.py` sha256 `522d580d…` (as committed), raw data in [results/run4/](results/run4/). Paper stack: torch 2.7.1+cu128, triton 3.3.1, 5 seeds. Stack B: torch 2.14.1+cu130 (`torch.version.cuda` = 13.0), 3 seeds.
+
+1. **Speed (decides).** At B=1, N=1M, K=8192, autotuned FlashAssign takes 6.20 ms and eager `std_fp16` 43.93 ms. The ratio of medians is **7.08x**, below 10x. `std_fp16` agrees with fp64 on at least 99.73% of rows at every seed, so it is the deciding baseline. Default FlashAssign: 5.87x.
+   - All six paper shapes: 5.57–7.08x (autotuned) and 4.59–5.88x (default) against `std_fp16`. That is below the paper's 17.5–21.2x at every shape.
+2. **Exactness.** FlashAssign has 0 violations at 2e-2 and 0 strict violations on every row, shape and seed. The exactness branch is not triggered.
+3. **Memory.** FlashAssign's peak extra memory is 0.00 GiB at every shape. Eager and `*_nocg` baselines use up to 33 GiB. **The paper's memory claim holds.**
+4. **Second stack (CUDA 13).** 7.96x at the headline shape, also below 10x. The verdict is not stack-dependent.
+5. **FAISS.** Not measured. In an earlier attempt of this run, the FAISS GPU arm (faiss 1.14.1 pip build) killed the whole process on the H200. That cannot be caught inside Python, so the arm was dropped and run 4 was restarted without it. FAISS never decided the verdict.
+6. **The authors' FP32 definition of "standard" (secondary).** Against FP32 baselines, which do not decide under the rule, the same run gives:
+   - eager `std_fp32acc`: 16.09x;
+   - compiled `compile_fp32_max_nocg`: 14.66x;
+   - the authors' own function: 19.64x.
+   
+   So the claim of more than 10x holds only against FP32 or slower baselines (see the section above).
+7. **Secondary.** Compiled fp16 baselines give 5.38x (`compile_max_nocg`, stack A) and 3.05x (stack B), with 99.77% agreement on stack B. The default heuristic is 21% slower than autotuning on stack A and 40% slower on stack B, against the paper's "within 0.3%".
+
 ## Result at the headline shape
 
 Two runs on two separate 1× H200 VMs, both on the paper stack. Run 1 (`bench_assign.py`) times eager baselines; run 2 (`bench_compile.py`) times `torch.compile` baselines and re-times FlashAssign and the eager `baddbmm` baseline in the same process. Common setup: 1× NVIDIA H200, paper stack (torch 2.7.1+cu128, triton 3.3.1, CUDA 12.8), fp16 inputs, TF32 off. 7 runs (seeds 0–4, plus the headline shape inside the two paper-shape runs); medians, range in brackets.

@@ -1,0 +1,2 @@
+name, driver_version, vbios_version, persistence_mode, clocks.max.sm [MHz], clocks.applications.graphics [MHz]
+NVIDIA H200, 620.70.06, 96.00.BC.00.02, Enabled, 1980 MHz, [Requested functionality has been deprecated]
